@@ -187,7 +187,7 @@ test.describe('перевірки', () => {
     const s = await app.stored((x) => x.undo.length === 3);
     expect(Object.keys(s.tree.persons), 'людей троє: Оксана, Олег і одна Софія').toHaveLength(3);
     await app.tab(t.panel.family);
-    await expect(app.panel.getByRole('button', { name: /Бойко Софія/ })).toHaveCount(1);
+    await expect(app.panel.getByRole('button', { name: /Бойко .*Софія/ })).toHaveCount(1);
   });
 
   test('E01-REQ-07 — людина не стане власним предком: застосунок відмовляє й пояснює', async ({ app }) => {

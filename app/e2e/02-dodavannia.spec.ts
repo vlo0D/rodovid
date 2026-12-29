@@ -80,14 +80,14 @@ test('E01-REQ-02 — «Зберегти й додати ще» лишає фор
   const d = await app.add(t.add.child);
   await app.fill(d, { sex: 'Син', given: 'Марко' });
   await d.getByRole('button', { name: t.form.saveMore, exact: true }).click();
-  await expect(d.getByText('Додано: Марко. Хто ще?', { exact: true })).toBeVisible();
+  await expect(d.getByText('Додано: Левченко Марко. Хто ще?', { exact: true })).toBeVisible();
   await expect(d.getByLabel(t.form.given, { exact: true })).toHaveValue('');
   await app.fill(d, { sex: 'Дочка', given: 'Ніна' });
   await app.save(d);
   await app.tab(t.panel.family);
   await expect(app.panel.getByRole('heading', { name: new RegExp(`^${t.family.kidsOne}`) }), 'діти однієї пари стоять разом, а не двома родинами').toHaveCount(1);
   await kin(app, t.family.kidsOne, 'Ніна').click();
-  await expect(app.panelOf('Ніна')).toBeVisible();
+  await expect(app.panelOf('Левченко Ніна')).toBeVisible();
   await expect(kin(app, t.family.siblings, 'Марко')).toBeVisible();
 });
 
@@ -140,7 +140,7 @@ test('E01-REQ-02 — двоє дітей, доданих окремо й без 
   await expect(kin(app, t.family.siblings, 'Ніна')).toBeVisible();
   await expect(kin(app, t.family.parents, 'Олег')).toBeVisible();
   await kin(app, t.family.siblings, 'Ніна').click();
-  await expect(app.panelOf('Ніна')).toBeVisible();
+  await expect(app.panelOf('Левченко Ніна')).toBeVisible();
   await expect(kin(app, t.family.parents, 'Олег')).toBeVisible();
 });
 
@@ -278,4 +278,33 @@ test('чоловікові стає прізвище дружини, якщо в
   await app.save(e);
   d = await app.add(t.add.spouse);
   await expect(surname(d)).toHaveValue('Бойко');
+});
+
+test('тата в дереві немає або його прізвища не знаємо — дітям стає прізвище мами, але не дівоче', async ({ app }) => {
+  await app.own({ given: 'Лариса', surname: 'Калиніна', sex: 'Жінка' });
+  await app.open('Лариса');
+  let d = await app.add(t.add.child);
+  const maiden = () => d.getByRole('textbox', { name: t.form.maidenF, exact: true });
+  await app.fill(d, { sex: 'Син' });
+  await expect(surname(d)).toHaveValue('Калинін');
+  await app.fill(d, { sex: 'Дочка', given: 'Ірина' });
+  await expect(maiden()).toHaveValue('Калиніна');
+  await expect(surname(d)).toHaveValue('');
+  await app.save(d);
+  // Дочка записана лише за дівочим: прізвища її дітей не вгадуємо
+  await app.open('Ірина');
+  d = await app.add(t.add.child);
+  await app.fill(d, { sex: 'Син', given: 'Марко' });
+  await expect(surname(d)).toHaveValue('');
+  await app.save(d);
+  // Тато без прізвища
+  await app.open('Лариса');
+  d = await app.add(t.add.spouse);
+  await app.fill(d, { given: 'Олег' });
+  await app.save(d);
+  await app.open('Олег');
+  d = await app.add(t.add.child);
+  await app.fill(d, { sex: 'Син' });
+  await expect(surname(d)).toHaveValue('Калинін');
+  await expect(d.getByLabel(t.form.patronymic, { exact: true })).toHaveValue('Олегович');
 });

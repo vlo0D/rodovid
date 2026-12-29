@@ -86,16 +86,18 @@ export function PersonForm({ kind, of, union }: { kind: Kind; of: Id; union?: Id
     if (kind === 'child') return union ? o.tree.unions[union]!.partners.find((p) => o.tree.persons[p]!.sex === 'm') : base.person.sex === 'm' ? of : undefined;
     return undefined;
   })();
+  const mother = kind !== 'child' ? undefined : union ? o.tree.unions[union]!.partners.find((p) => o.tree.persons[p]!.sex === 'f') : base.person.sex === 'f' ? of : undefined;
   /** shared: спільний лише один із батьків. Якщо це не батько, його прізвища й імені не підставляємо. */
   const guess = (sex: Sex | '', shared = ''): Pick<Fields, 'surname' | 'patronymic' | 'maiden'> => {
     const s: Sex = sex || 'u';
     if (shared && shared !== father) return { surname: '', patronymic: '', maiden: '' };
     if (kind === 'father') return { surname: base.maiden && base.person.sex === 'f' ? surnameFor(base.maiden, 'm') : base.name.surname && base.person.sex !== 'f' ? surnameFor(base.name.surname, 'm') : base.name.surname && !unions(ix, of).length ? surnameFor(base.name.surname, 'm') : '', patronymic: '', maiden: '' };
     if (kind === 'sibling' || kind === 'child') {
-      const from = father ? face(ix, father).name : kind === 'sibling' ? { surname: base.maiden ?? base.name.surname } : {};
+      // Татового прізвища немає — беремо прізвище брата чи сестри або мамине, якщо воно в неї не лише дівоче
+      const from = (father && face(ix, father).name.surname) || (kind === 'sibling' ? base.maiden ?? base.name.surname : mother && mainClaim(ix, mother, 'name')?.name?.surname);
       const p = father ? patronymicFrom(face(ix, father).name.given ?? '', s) : '';
       // Прізвище від батьків для жінки — дівоче: після шлюбу воно могло змінитися
-      const own = from.surname && s !== 'u' ? surnameFor(from.surname, s) : '';
+      const own = from && s !== 'u' ? surnameFor(from, s) : '';
       return { surname: s === 'f' ? '' : own, patronymic: p, maiden: s === 'f' ? own : '' };
     }
     // Дружина здебільшого бере прізвище чоловіка. Навпаки — лише коли знаємо, що її прізвище не дівоче і чоловіка в неї ще немає
