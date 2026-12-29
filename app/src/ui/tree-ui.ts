@@ -29,6 +29,8 @@ export interface TreeUi {
   setZoom: (z: number) => void;
   look: Look;
   setLook: (v: Look) => void;
+  /** Перед оновленням сторінки: щоб розгорнуті гілки й масштаб лишилися. */
+  keep: () => void;
 }
 
 /** Дерево від іншої людини починається з її дітей: їхні імена видно одразу. */
@@ -38,12 +40,17 @@ const on = (keys: string[]) => keys.map((k) => [k, true] as const);
 const LOOK = 'rodovid.look';
 const picked = (): Look => { try { const v = localStorage.getItem(LOOK); return v === 'scheme' || v === 'list' ? v : 'family'; } catch { return 'family'; } };
 
+const VIEW = 'rodovid.view';
+interface Kept { open: [Id, boolean][]; exp: [string, boolean][]; zoom: number }
+const kept = (): Kept | null => { try { const v = sessionStorage.getItem(VIEW); sessionStorage.removeItem(VIEW); return v ? JSON.parse(v) as Kept : null; } catch { return null; } };
+
 export function useTreeUi(o: Open | null, wide: boolean): TreeUi {
   const gens = wide ? 4 : 3;
-  const [open, setOpen] = useState<ReadonlyMap<Id, boolean>>(new Map());
-  const [exp, setExp] = useState<ReadonlyMap<string, boolean>>(() => new Map(on(below(o))));
+  const [was] = useState(kept);
+  const [open, setOpen] = useState<ReadonlyMap<Id, boolean>>(() => new Map(was?.open));
+  const [exp, setExp] = useState<ReadonlyMap<string, boolean>>(() => new Map(was?.exp ?? on(below(o))));
   const [target, setTarget] = useState<TreeUi['target']>(null);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(was?.zoom ?? 1);
   // Вибір пам'ятає пристрій: хто на телефоні обрав список, той і завтра побачить список
   const [look, put] = useState(picked);
   const setLook = (v: Look) => { put(v); try { localStorage.setItem(LOOK, v); } catch { /* лишиться до закриття вкладки */ } };
@@ -55,6 +62,7 @@ export function useTreeUi(o: Open | null, wide: boolean): TreeUi {
   const isOpen = (id: Id, gen: number) => open.get(id) ?? (gen === 0 || (first(gen) && !!o && mainParents(o.ix, id).length > 0));
   const has = (k: string, was = false) => exp.get(k) ?? was;
   return {
+    keep: () => { try { sessionStorage.setItem(VIEW, JSON.stringify({ open: [...open], exp: [...exp], zoom } satisfies Kept)); } catch { /* дерево відкриється як від початку */ } },
     isOpen, zoom, setZoom, look, setLook, target, anchor, has,
     toggle: (id, v) => { anchor.current = id; setOpen((m) => new Map(m).set(id, v)); },
     flip: (k, was = false) => setExp((s) => new Map(s).set(k, !(s.get(k) ?? was))),

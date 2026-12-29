@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { addRelative, editPerson, LoopError, ParentsError, type Add, type PersonInput } from '../core/changes';
 import { around, aroundNew, check } from '../core/checks';
 import { digitsOnly, howOf, onlyHow, parseDate, precision, typeDate, understood, withHow, year, yearFrom, yearTo, type How } from '../core/dates';
-import { children, childrenOfUnion, face, homeUnion, mainClaim, mainParents, partnerIn, siblings, similar, unions } from '../core/tree';
+import { bornAs, children, childrenOfUnion, face, homeUnion, mainClaim, mainParents, partnerIn, siblings, similar, unions } from '../core/tree';
 import { nameCase, patronymicFrom, surnameFor } from '../core/text';
 import type { FuzzyDate, Id, Sex, Status } from '../core/types';
 import { act, dateText, t } from '../i18n';
@@ -80,8 +80,9 @@ export function PersonForm({ kind, of, union }: { kind: Kind; of: Id; union?: Id
   const { ix } = o, key = route().d!;
   const base = face(ix, of);
   const parents = mainParents(ix, of).map((l) => l.parent!);
+  const dad = parents.find((p) => o.tree.persons[p]!.sex === 'm');
   const father = (() => {
-    if (kind === 'sibling') return parents.find((p) => o.tree.persons[p]!.sex === 'm');
+    if (kind === 'sibling') return dad;
     if (kind === 'child') return union ? o.tree.unions[union]!.partners.find((p) => o.tree.persons[p]!.sex === 'm') : base.person.sex === 'm' ? of : undefined;
     return undefined;
   })();
@@ -97,7 +98,11 @@ export function PersonForm({ kind, of, union }: { kind: Kind; of: Id; union?: Id
       const own = from.surname && s !== 'u' ? surnameFor(from.surname, s) : '';
       return { surname: s === 'f' ? '' : own, patronymic: p, maiden: s === 'f' ? own : '' };
     }
-    return { surname: '', patronymic: '', maiden: '' };
+    // Дружина здебільшого бере прізвище чоловіка. Навпаки — лише коли знаємо, що її прізвище не дівоче і чоловіка в неї ще немає
+    const partner = kind === 'spouse' ? base : kind === 'mother' && dad ? face(ix, dad) : undefined;
+    const his = s === 'f' && partner?.person.sex === 'm' ? partner.name.surname
+      : s === 'm' && partner?.person.sex === 'f' && bornAs(partner) && !unions(ix, of).some((u) => partnerIn(u, of)) ? partner.name.surname : undefined;
+    return { surname: his ? surnameFor(his, s) : '', patronymic: '', maiden: '' };
   };
   const blank = (): Fields => {
     const sex: Fields['sex'] = kind === 'father' ? 'm' : kind === 'mother' ? 'f' : kind === 'spouse' ? (base.person.sex === 'm' ? 'f' : base.person.sex === 'f' ? 'm' : '') : '';

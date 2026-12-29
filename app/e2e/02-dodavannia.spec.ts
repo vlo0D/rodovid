@@ -232,3 +232,50 @@ test('«Звідки це відомо?» — одне запитання: сп�
   await app.save(e);
   await expect(app.panel).toContainText(t.status.hypothesis);
 });
+
+test('дружині й мамі стає прізвище чоловіка; чоловікові — прізвище дружини, лише коли воно не дівоче', async ({ app }) => {
+  await app.own({ given: 'Андрій', surname: 'Криничний', sex: 'Чоловік' });
+  await app.open('Андрій');
+  let d = await app.add(t.add.spouse);
+  await expect(surname(d)).toHaveValue('Кринична');
+  await expect(d.getByRole('textbox', { name: t.form.maidenF, exact: true })).toHaveValue('');
+  await app.fill(d, { sex: 'Партнер' });
+  await expect(surname(d)).toHaveValue('');
+  // Стерте чи вписане людиною назад не повертаємо
+  await app.fill(d, { sex: 'Дружина', given: 'Людмила', surname: 'Гай' });
+  await app.fill(d, { sex: 'Партнер' });
+  await app.fill(d, { sex: 'Дружина' });
+  await expect(surname(d)).toHaveValue('Гай');
+  await app.fill(d, { surname: 'Кринична', maiden: 'Гай' });
+  await app.save(d);
+  // Її другий чоловік має своє прізвище
+  await app.open('Людмила');
+  d = await app.add(t.add.spouseMore);
+  await expect(surname(d)).toHaveValue('');
+  await app.fill(d, { given: 'Роман' });
+  await app.save(d);
+  // Тато вже є: мама — його дружина
+  await app.addTo('Андрій', t.add.father, { given: 'Степан' });
+  await app.open('Андрій');
+  d = await app.add(t.add.mother);
+  await expect(surname(d)).toHaveValue('Кринична');
+  await app.fill(d, { given: 'Марія', maiden: 'Лис' });
+  await app.save(d);
+  await app.open('Марія');
+  await expect(app.panel.getByRole('heading', { level: 2 })).toHaveText('Кринична (Лис) Марія');
+});
+
+test('чоловікові стає прізвище дружини, якщо вона вже записана за чоловіком', async ({ app }) => {
+  await app.own({ given: 'Оксана', surname: 'Бойко', sex: 'Жінка' });
+  await app.open('Оксана');
+  let d = await app.add(t.add.spouse);
+  // Одне прізвище може бути й дівочим: не вгадуємо
+  await expect(surname(d)).toHaveValue('');
+  await d.getByRole('button', { name: t.form.close, exact: true }).click();
+  await app.panel.getByRole('button', { name: t.panel.edit, exact: true }).click();
+  const e = app.dialog(t.form.titles.edit);
+  await app.fill(e, { maiden: 'Гук' });
+  await app.save(e);
+  d = await app.add(t.add.spouse);
+  await expect(surname(d)).toHaveValue('Бойко');
+});

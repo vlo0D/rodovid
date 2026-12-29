@@ -19,6 +19,7 @@ import { FileForm, Materials, Viewer } from './Materials';
 import { Panel } from './Panel';
 import { Choice, DateField, drafts, justAdded, PersonForm } from './PersonForm';
 import { Dialog, FullName, given, Icon, lifeYears, named, refocus, Shared, short, useAct, useCtx, useFace, useKin, useWide, saveAs, useNameCase } from './kit';
+import { useNewer } from './newer';
 import { closeLayer, closePanel, go, openLayer, openPerson, swap, useRoute, type ViewName } from './route';
 import { Family } from './Family';
 import { Scheme } from './Scheme';
@@ -198,6 +199,7 @@ function Workspace() {
   useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), toast.undo ? 9000 : 5000); return () => clearTimeout(h); }, [toast]);
   useEffect(() => { if (s.outside) say(s.by ? t.cloud.changed(s.by) : isLocal(o.slot) ? t.bar.outside : t.cloud.fresh); }, [s.outside]);
   useEffect(() => { if (s.lost.length) say(t.bar.lost(s.lost.map((c) => actText(c.label)).join('; '))); }, [s.lost]);
+  useNewer(!r.d && !r.m, async () => { await store.flush(); if (!store.dirty) { ui.keep(); location.reload(); } });
   const ctx = useMemo(() => ({ o, ui, say }), [o, ui, say]);
   const gone = !!r.p && !o.tree.persons[r.p];
   useEffect(() => { if (gone) swap({ p: undefined }); }, [gone]);
