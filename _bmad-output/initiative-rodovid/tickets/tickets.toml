@@ -1,0 +1,71 @@
+# Порядок таблиць — порядок побудови.
+
+[[epic]]
+id = 1
+slug = "epic-pokaz"
+title = "Версія для показу"
+description = "Стороння людина за посиланням розглядає вигадану родину, починає своє дерево, додає родичів і приймає одну знахідку."
+covers = ["CAP-1", "CAP-3"]
+okrs = ["OKR-1", "OKR-2", "OKR-3"]
+
+[[epic]]
+id = 2
+slug = "epic-zberezhennia"
+title = "Вхід і збереження"
+description = "Дерево зберігається під поштою людини й відкривається на іншому пристрої."
+covers = ["CAP-1", "CAP-2"]
+okrs = ["OKR-2", "OKR-6"]
+after = [{ epic = 1, needs = "модель даних, набори змін і досягнутий мінімум OKR-1" }]
+
+[[epic]]
+id = 3
+slug = "epic-perenesennia"
+title = "Забрати й принести"
+description = "Дерево з матеріалами вивантажується й завантажується без втрат."
+covers = ["CAP-2"]
+okrs = ["OKR-6"]
+after = [{ epic = 2, needs = "серверне сховище" }]
+
+[[epic]]
+id = 4
+slug = "epic-dokazy"
+title = "Матеріали й докази"
+description = "Кілька версій факту стоять поруч, кожна зі своїм сканом."
+covers = ["CAP-3"]
+okrs = ["OKR-4"]
+after = [{ epic = 2, needs = "сховище файлів і права доступу" }]
+
+[[epic]]
+id = 5
+slug = "epic-pomichnyk"
+title = "Помічник читає скан"
+description = "Людина отримує пропозиції зі скана й приймає їх по одній."
+covers = ["CAP-4"]
+okrs = ["OKR-4", "OKR-5"]
+after = [{ epic = 4, needs = "скани та версії факту" }]
+
+[[epic]]
+id = 6
+slug = "epic-providnyk"
+title = "Провідник"
+description = "Для села названо парафію, архів, роки й місце, де це відкрити."
+covers = ["CAP-5"]
+okrs = ["OKR-6"]
+after = [{ epic = 4, needs = "місця" }]
+
+[[epic]]
+id = 7
+slug = "epic-ridni"
+title = "Дерево з рідними"
+description = "Запрошена людина бачить і змінює лише те, що дозволяє її роль."
+covers = ["CAP-6"]
+okrs = ["OKR-6"]
+after = [{ epic = 2, needs = "вхід" }]
+
+[[epic]]
+id = 8
+slug = "epic-oplata"
+title = "Оплата й ліміти"
+description = "Людина платить за дослідження, ціну якого бачила наперед."
+covers = ["CAP-7"]
+after = [{ epic = 5, needs = "виміряна ціна AI" }]

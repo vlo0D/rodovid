@@ -1,0 +1,12 @@
+# Лише те, що відрізняється від звичних налаштувань. Застосувати: supabase config push
+project_id = "rodovid"
+
+[auth]
+site_url = "https://vlo0d.github.io/rodovid/"
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enabled = true
+# Вбудована пошта Supabase пише лише власникові проєкту, тож листа з підтвердженням рідні не отримали б
+enable_confirmations = false

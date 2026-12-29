@@ -1,0 +1,23 @@
+node_modules/
+dist/
+dist-single/
+dist-cloud/
+test-results/
+playwright-report/
+.DS_Store
+__pycache__/
+.vitest/
+dist-site/
+.env.site
+server/supabase/.temp/
+
+# Інструменти планування BMAD: чужий код, ставиться окремо (github.com/bmad-code-org/BMAD-METHOD)
+.claude/
+_bmad/
+skills-lock.json
+
+# Ключі й справжні дані родини сюди не потрапляють
+.env*
+*.pem
+*.key
+/rodovid/
