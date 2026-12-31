@@ -5,6 +5,8 @@ project_id = "rodovid"
 site_url = "https://vlo0d.github.io/rodovid/"
 enable_signup = true
 minimum_password_length = 8
+# Інакше людина могла б підв'язати до свого запису чужу пошту (AD-19)
+enable_manual_linking = false
 
 [auth.email]
 enabled = true

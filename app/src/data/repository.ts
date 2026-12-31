@@ -6,8 +6,13 @@ import type { Material, Tree } from '../core/types';
 /** Своє в цьому браузері, приклад або номер спільного дерева на сервері. */
 export type Slot = 'own' | 'example' | (string & {});
 export const isLocal = (s: Slot) => s === 'own' || s === 'example';
+/** Що можна в цьому дереві: змінювати його; впускати людей; керувати правами й назвою. */
+export interface Can { edit: boolean; host: boolean; own: boolean }
+const ALL: Can = { edit: true, host: false, own: true };
+/** Скільки людей просять доступ і хто останній. */
+export interface Asks { n: number; name: string | null }
 /** Версія дерева й хто з рідних записав її, якщо не ми. */
-export interface Head { seq: number; by: string | null }
+export interface Head { seq: number; by: string | null; asks?: Asks | null }
 export interface Saved { tree: Tree; undo: ChangeSet[]; redo: ChangeSet[]; seq: number }
 export class StaleError extends Error { constructor(public current: Saved) { super('stale'); this.name = 'StaleError'; } }
 
@@ -19,6 +24,8 @@ export interface TreeRepository {
   save(slot: Slot, s: Saved, changes?: ChangeSet[]): Promise<number>;
   /** Чи не записав хтось новішого. Є лише в спільного дерева. */
   head?(slot: Slot): Promise<Head | null>;
+  /** Права в спільному дереві; відомі після load і оновлюються з head. Без цього можна все. */
+  can?(slot: Slot): Can;
   /** Стирає дерево разом із його знімками, крім тих, які потрібні іншому дереву. */
   remove(slot: Slot): Promise<void>;
   /** slot потрібен спільним деревам: у кожного своя тека знімків. */
@@ -32,6 +39,7 @@ export function filesOf(s?: Pick<Saved, 'tree' | 'undo' | 'redo'>): Set<string> 
   const rows = [...Object.values(s?.tree.materials ?? {}), ...[...(s?.undo ?? []), ...(s?.redo ?? [])].flatMap((c) => c.ops).filter((o) => o.table === 'materials').flatMap((o) => [o.before, o.after] as (Material | undefined)[])];
   return new Set(rows.flatMap(filesIn));
 }
+export const canIn = (r: TreeRepository, s: Slot): Can => r.can?.(s) ?? ALL;
 const other = (s: Slot): Slot => (s === 'own' ? 'example' : 'own');
 
 export class MemoryRepository implements TreeRepository {
@@ -91,6 +99,7 @@ export class SplitRepository implements TreeRepository {
   load(s: Slot) { return this.at(s).load(s); }
   save(s: Slot, x: Saved, c?: ChangeSet[]) { return this.at(s).save(s, x, c); }
   async head(s: Slot) { return (await this.at(s).head?.(s)) ?? null; }
+  can(s: Slot) { return canIn(this.at(s), s); }
   remove(s: Slot) { return this.at(s).remove(s); }
   putFile(k: string, b: Blob, s?: Slot) { return this.at(s).putFile(k, b, s); }
   getFile(k: string, s?: Slot) { return this.at(s).getFile(k, s); }

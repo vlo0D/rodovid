@@ -11,7 +11,7 @@ A family tree where every fact shows where it came from.
 - **Tree that holds still.** Opening a person never moves the tree. Generations are rows, a couple shares one card, and there are three views: Family, Ancestors, List.
 - **Facts with sources.** Each date or name carries its origin ("told by Dad", a birth certificate) and how well it is proven. Conflicting versions are kept side by side.
 - **Finds are proposals.** A record is matched to a person fact by fact, and a human accepts or declines each one. In the demo the finds are prepared in advance; there is no AI search in the app.
-- **Shared by a family.** Sign in, invite relatives with a link, edit one tree together. Without an account everything stays in the browser.
+- **Shared by a family.** Sign in, share one link, let relatives in and choose who can edit and who can only view. The link alone shows nothing. Without an account everything stays in the browser.
 - **Made for older relatives and phones.** Partial dates ("1935", "before 1990"), a question before adding a duplicate, undo for every step, scans and PDFs that open in place.
 
 | A person | A find to review | On a phone |
@@ -32,7 +32,7 @@ React 19, TypeScript, Vite. Supabase for sign-in, database and scans. Hosted on 
 | `server/supabase` | Tables, access rules, storage limits |
 | `_bmad-output` | Requirements, architecture, UX and research (in Ukrainian) |
 
-Quality checks: 614 unit tests, over 500 browser tests on phone and desktop sizes, accessibility checks with axe, and a 300 ms response target measured on a 300-person tree with a slowed-down processor.
+Quality checks: over 600 unit tests, including the access rules on a real Postgres, over 500 browser tests on phone and desktop sizes, accessibility checks with axe, and a 300 ms response target measured on a 300-person tree with a slowed-down processor.
 
 ## Run it
 

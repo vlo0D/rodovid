@@ -404,3 +404,44 @@ describe('назва дерева', () => {
     expect([now.title, Object.keys(now.persons).length]).toEqual(['Наш рід', n + 1]);
   });
 });
+
+describe('права у спільному дереві', () => {
+  /** Спільне дерево: права й запити каже сервер. */
+  class Shared extends MemoryRepository {
+    rights = { edit: true, host: false, own: false }; asks: { n: number; name: string | null } | null = null; closed = false;
+    can() { return this.rights; }
+    async head(slot: Slot) { const s = await this.load(slot); return this.closed || !s ? null : { seq: s.seq, by: null, asks: this.asks }; }
+    override async save(slot: Slot, s: Saved) { if (!this.rights.edit) throw new Error('closed'); return super.save(slot, s); }
+  }
+  const slot = 'спільне' as Slot;
+  const shared = async () => { const repo = new Shared(); await repo.save(slot, { tree: sampleTree('uk'), undo: [], redo: [], seq: 0 }); return { repo, s: await tab(repo, slot) }; };
+  it('хто лише переглядає, той нічого не змінює й не перейменовує', async () => {
+    const { repo, s } = await shared();
+    repo.rights = { edit: false, host: false, own: false };
+    await s.check();
+    const was = tree(s);
+    add(s, { kind: 'child' }, 'Зайва');
+    s.rename('Інша');
+    expect(tree(s)).toBe(was);
+    expect(s.dirty).toBe(false);
+  });
+  it('права забрали, коли зміна ще не записана: дерево повертається до спільного, а про втрачене кажемо', async () => {
+    const { repo, s } = await shared(), n = Object.keys(tree(s).persons).length;
+    repo.rights = { edit: false, host: false, own: false };
+    add(s, { kind: 'child' }, 'Пізня');
+    await s.flush();
+    expect(s.state.failed).toBe(true);
+    await s.check();
+    expect([Object.keys(tree(s).persons).length, s.state.failed, s.dirty, s.state.lost.length, s.state.open!.undo.length]).toEqual([n, false, false, 1, 0]);
+  });
+  it('запити видно з першої перевірки й зникають разом із правом впускати', async () => {
+    const { repo, s } = await shared();
+    expect(s.state.asks).toBeNull();
+    repo.asks = { n: 1, name: 'Роман' }; repo.rights = { ...repo.rights, host: true };
+    await s.check();
+    expect([s.state.asks, s.state.open!.can.host]).toEqual([{ n: 1, name: 'Роман' }, true]);
+    repo.asks = null; repo.rights = { ...repo.rights, host: false };
+    await s.check();
+    expect([s.state.asks, s.state.open!.can.host]).toEqual([null, false]);
+  });
+});

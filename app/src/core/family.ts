@@ -14,7 +14,7 @@ export interface Unit { key: string; row: number; cols: Column[]; /** Предо
 export interface Fam { key: string; from: string; /** Звідки лінія: стовпчик або середина рамки. */ at: 0 | 1 | 'mid'; via: Id | null; kids: { unit: string; col: 0 | 1; id: Id; soft: boolean }[] }
 export interface Family { rows: Map<number, Unit[]>; units: Unit[]; fams: Fam[] }
 
-export interface FamilyView { parents: (id: Id, gen: number) => boolean; has: (key: string, first: boolean) => boolean }
+export interface FamilyView { /** Лише перегляд: порожніх місць немає. */ fixed?: boolean; parents: (id: Id, gen: number) => boolean; has: (key: string, first: boolean) => boolean }
 /** Братів і сестер «Ви» та батьків видно від початку: це й є «паралельно до мене». */
 export const sibsFirst = (gen: number) => gen <= 1;
 
@@ -34,8 +34,9 @@ export function buildFamily(ix: Index, root: Id, view: FamilyView): Family {
   const lineUp = (child: Id, gen: number): Line | undefined => {
     if (!view.parents(child, gen)) return undefined;
     const ps = mainParents(ix, child).map((l) => l.parent!), sex = (p: Id) => ix.tree.persons[p]!.sex;
+    if (view.fixed && !ps.length) return undefined;
     const cells: Cell[] = ps.map((id) => ({ id }));
-    if (ps.length < 2) {
+    if (ps.length < 2 && !view.fixed) {
       const has = ps[0] && sex(ps[0]);
       if (has !== 'm') cells.unshift({ id: null, ghost: { of: child, kind: 'father' } });
       if (cells.length < 2) cells.push({ id: null, ghost: { of: child, kind: 'mother' } });
@@ -43,7 +44,7 @@ export function buildFamily(ix: Index, root: Id, view: FamilyView): Family {
     const line: Line = { child, unit: { key: `${child}^`, row: gen + 1, via: cells.map((c) => c.id), cols: [] } };
     const fresh = cells.map((c) => { const r = !!c.id && seen.has(c.id); if (c.id) seen.add(c.id); return !r; });
     line.unit.cols = cells.map((c, i): Column => ({ cells: [fresh[i] ? c : { ...c, repeat: true }], kids: [] }));
-    const up = (i: 0 | 1) => { const c = cells[i]!; return c.id && fresh[i] ? lineUp(c.id, gen + 1) : undefined; };
+    const up = (i: 0 | 1) => { const c = cells[i]; return c?.id && fresh[i] ? lineUp(c.id, gen + 1) : undefined; };
     line.dad = up(0); line.mom = up(1);
     cells.forEach((c, i) => { if (c.id && fresh[i]) line.unit.cols[i]!.up = !!(i ? line.mom : line.dad); });
     return line;

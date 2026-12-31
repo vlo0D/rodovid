@@ -101,6 +101,17 @@ describe('дерево вшир (AD-18)', () => {
     expect(f.units.find((u) => u.row === 1)!.cols.map((c) => c.cells[0]!.ghost?.kind)).toEqual(['father', 'mother']);
     expectClean({ f, l, ix: indexTree(alone) });
   });
+  it('лише перегляд: порожніх місць немає, один із батьків стоїть сам, решта та сама', () => {
+    const t = stressFamily(), alone: Tree = { ...t, persons: { [t.me]: t.persons[t.me]! }, unions: {}, links: {}, claims: {}, citations: {}, proposals: {}, materials: {} };
+    expect(draw(alone, { ...start(alone), fixed: true }).f.units.map((u) => u.row)).toEqual([0]);
+    const people = (f: ReturnType<typeof draw>['f']) => new Set(f.units.flatMap((u) => u.cols.flatMap((c) => c.cells.flatMap((x) => x.id ?? []))));
+    for (const x of [t, sampleTree('uk')]) {
+      const { f, l } = draw(x, { ...start(x), fixed: true });
+      expect(f.units.some((u) => !u.cols.length || u.cols.some((c) => c.cells.some((y) => y.ghost)))).toBe(false);
+      expect(people(f)).toEqual(people(draw(x, start(x)).f));
+      expectClean({ f, l, ix: indexTree(x) });
+    }
+  });
   it('батьки стоять посередині над дітьми, коли сусіди не заважають', () => {
     const t = sampleTree('uk'), { f, l } = draw(t, { parents: (_, g) => g === 0, has: (_, first) => first });
     const top = f.fams.find((x) => x.at === 'mid')!, p = l.boxes.get(top.from)!, xs = top.kids.map((k) => l.boxes.get(k.unit)!.x + (k.col + 0.5) * 160);

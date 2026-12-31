@@ -15,7 +15,7 @@ export interface Node {
 }
 export const flat = (n: Node, out: Node[] = []): Node[] => { out.push(n); n.kids.forEach((k) => flat(k, out)); return out; };
 
-export interface View { isOpen: (id: Id, gen: number) => boolean }
+export interface View { /** Лише перегляд: порожніх місць немає. */ fixed?: boolean; isOpen: (id: Id, gen: number) => boolean }
 
 export function buildNodes(ix: Index, root: Id, view: View): Node {
   const seen = new Set<Id>();
@@ -27,7 +27,7 @@ export function buildNodes(ix: Index, root: Id, view: View): Node {
     const ps = mainParents(ix, id);
     const sex = (p: Id) => ix.tree.persons[p]!.sex;
     ps.forEach((l) => n.kids.push(make(l.parent!, gen + 1, `${key}.${l.parent}`, l.status)));
-    if (ps.length < 2) {
+    if (ps.length < 2 && !view.fixed) {
       const has = ps[0] && sex(ps[0].parent!);
       if (has !== 'm') n.kids.unshift({ key: `${key}.father`, gen: gen + 1, id: null, ghost: { of: id, kind: 'father' }, kids: [] });
       if (has !== 'f' && n.kids.length < 2) n.kids.push({ key: `${key}.mother`, gen: gen + 1, id: null, ghost: { of: id, kind: 'mother' }, kids: [] });

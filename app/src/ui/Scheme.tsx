@@ -24,7 +24,7 @@ export function findCount(o: ReturnType<typeof useCtx>['o'], id: Id): number {
 /** Лише предки, зліва направо: дві картки поруч тут завжди батько й мати. Брати й сестри — списком усередині картки. */
 export function Scheme({ wide, sel, onPick, onFinds, onAdd }: { wide: boolean; sel?: Id; onPick: (id: Id, host: Id) => void; onFinds: () => void; onAdd: (kind: string, id: Id) => void }) {
   const { o, ui } = useCtx(), ghost = useGhost(), M = wide ? WIDE : PHONE;
-  const root = useMemo(() => buildNodes(o.ix, o.root, { isOpen: ui.isOpen }), [o, ui]);
+  const root = useMemo(() => buildNodes(o.ix, o.root, { fixed: !o.can.edit, isOpen: ui.isOpen }), [o, ui]);
   const nodes = useMemo(() => flat(root), [root]);
   const els = useRef(new Map<string, HTMLElement>()), cols = useRef<HTMLDivElement>(null);
   const { sizes, measured } = useMeasured(nodes.map((n) => n.key), els);
@@ -77,7 +77,7 @@ export function Scheme({ wide, sel, onPick, onFinds, onAdd }: { wide: boolean; s
         <div ref={ref} data-key={n.key} className={`card b${br}${sel === id ? ' sel' : ''}${lit.has(id) ? ' lit' : ''}`} style={style} onFocus={() => setFocus(n.key)}>
           <CardBody id={id} sel={sel} active={activeKey === n.key} repeat={n.repeat} finds={findCount(o, id)} onPick={onPick} onFinds={onFinds} />
         </div>
-        {!n.repeat && n.gen > 0 && (known || !n.kids.length) && (
+        {!n.repeat && n.gen > 0 && (known || (o.can.edit && !n.kids.length)) && (
           <button className={`more${n.kids.length ? '' : known ? ' closed' : ' plus'}`} style={{ left: b.x + M.cardW, top: b.y + b.h / 2 }} tabIndex={activeKey === n.key ? 0 : -1} aria-expanded={n.kids.length > 0}
             aria-label={`${n.kids.length ? t.tree.less : known ? `${t.tree.more(hidden)}, ${t.tree.moreWhy(hidden).toLowerCase()}` : t.tree.addParents}: ${named(face(o.ix, id).name)}`} onClick={() => ui.toggle(id, !n.kids.length)}>
             {n.kids.length ? '‹' : known ? t.tree.more(hidden) : '+'}

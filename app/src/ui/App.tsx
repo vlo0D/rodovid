@@ -13,7 +13,7 @@ import { cloud, deleteTree, hasCloud, removeMember } from '../data/cloud';
 import { lockOf, open as unlock } from '../data/share';
 import { store, useStore, type Open } from '../data/store';
 import { act, actText, lang, LANGS, look, setLang, setLook, stock, t, usePrefs, type Lang, type Look } from '../i18n';
-import { Enter, InviteDialog, Join, KinDialog, MoveButton, publish, Shelves, useUser } from './Account';
+import { Enter, MoveButton, publish, Shelves, useUser } from './Account';
 import { Finds } from './Finds';
 import { FileForm, Materials, Viewer } from './Materials';
 import { Panel } from './Panel';
@@ -23,6 +23,7 @@ import { useNewer } from './newer';
 import { closeLayer, closePanel, go, openLayer, openPerson, swap, useRoute, type ViewName } from './route';
 import { Family } from './Family';
 import { Scheme } from './Scheme';
+import { Join, ShareDialog } from './Share';
 import { Steps } from './Steps';
 import { Tools } from './Tools';
 import { useTreeUi } from './tree-ui';
@@ -55,6 +56,7 @@ export function App() {
   useEffect(() => {
     if (!live) return;
     const ask = () => { if (document.visibilityState === 'visible') void store.check(); }, h = setInterval(ask, 5000);
+    ask(); // хто просить доступ, видно одразу
     document.addEventListener('visibilitychange', ask); addEventListener('online', ask);
     return () => { clearInterval(h); document.removeEventListener('visibilitychange', ask); removeEventListener('online', ask); };
   }, [live]);
@@ -199,6 +201,9 @@ function Workspace() {
   useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), toast.undo ? 9000 : 5000); return () => clearTimeout(h); }, [toast]);
   useEffect(() => { if (s.outside) say(s.by ? t.cloud.changed(s.by) : isLocal(o.slot) ? t.bar.outside : t.cloud.fresh); }, [s.outside]);
   useEffect(() => { if (s.lost.length) say(t.bar.lost(s.lost.map((c) => actText(c.label)).join('; '))); }, [s.lost]);
+  // Хто просив, доки нас не було, того видно з числа на кнопці; кажемо лише про нових
+  const asked = useRef(s.asks);
+  useEffect(() => { const was = asked.current, now = asked.current = s.asks; if (was && now?.name && (now.n > was.n || (now.n === was.n && now.name !== was.name))) say(t.cloud.asks(now.name)); }, [s.asks]);
   useNewer(!r.d && !r.m, async () => { await store.flush(); if (!store.dirty) { ui.keep(); location.reload(); } });
   const ctx = useMemo(() => ({ o, ui, say }), [o, ui, say]);
   const gone = !!r.p && !o.tree.persons[r.p];
@@ -259,6 +264,7 @@ function Shell({ toast, setToast, person, wide }: { toast: { m: string; undo: bo
           <Step icon="undo" label={t.tree.undo} what={o.undo.at(-1)?.label} onClick={undo} />
           <Step icon="redo" label={t.tree.redo} what={o.redo.at(-1)?.label} onClick={redo} />
         </div>}
+        {o.can.host && <button className="ic share" aria-label={s.asks?.n ? `${t.cloud.share}, ${t.cloud.asking(s.asks.n)}` : t.cloud.share} title={t.cloud.share} onClick={() => openLayer({ d: 'share' })}><Icon name="share" /><span>{t.cloud.share}</span>{!!s.asks?.n && <small className="hot">{s.asks.n}</small>}</button>}
         <button className="ic menu" aria-label={t.menu.open} title={t.menu.open} onClick={() => openLayer({ d: 'menu' })}><Icon name="more" /></button>
       </header>
       <div className="body">
@@ -274,15 +280,14 @@ function Shell({ toast, setToast, person, wide }: { toast: { m: string; undo: bo
         </main>
         {person && <><button className="shade" aria-hidden="true" tabIndex={-1} onClick={closePanel} /><Panel id={person} /></>}
       </div>
-      {(a === 'add' && o.tree.persons[c]) && <PersonForm key={r.d} kind={b as 'father'} of={c} union={d && o.tree.unions[d] ? d : undefined} />}
-      {(a === 'edit' && o.tree.persons[b]) && <PersonForm key={r.d} kind="edit" of={b} />}
-      {(a === 'remove' && o.tree.persons[b] && b !== o.tree.me) && <Remove id={b} />}
-      {a === 'file' && <FileForm person={o.tree.persons[b] ? b : undefined} />}
+      {o.can.edit && a === 'add' && o.tree.persons[c] && <PersonForm key={r.d} kind={b as 'father'} of={c} union={d && o.tree.unions[d] ? d : undefined} />}
+      {o.can.edit && a === 'edit' && o.tree.persons[b] && <PersonForm key={r.d} kind="edit" of={b} />}
+      {o.can.edit && a === 'remove' && o.tree.persons[b] && b !== o.tree.me && <Remove id={b} />}
+      {o.can.edit && a === 'file' && <FileForm person={o.tree.persons[b] ? b : undefined} />}
       {a === 'menu' && <Menu onSave={() => void save()} />}
       {a === 'me' && <Me />}
       {a === 'name' && canName(o) && <Rename />}
-      {a === 'kin' && !isLocal(o.slot) && <KinDialog />}
-      {a === 'invite' && !isLocal(o.slot) && <InviteDialog />}
+      {a === 'share' && !isLocal(o.slot) && <ShareDialog />}
       {r.m && <Viewer id={r.m} />}
       <div className="toast" role="status">{toast && <div key={toast.n}><span>{toast.m}</span>{toast.undo && o.undo.length > 0 && <button onClick={() => { setToast(null); undo(); }}>{t.tree.undo}</button>}<button className="ic" aria-label={t.form.close} onClick={() => setToast(null)}>×</button></div>}</div>
     </div>
@@ -340,7 +345,7 @@ async function share(f: File): Promise<boolean> {
 }
 
 /** Назва в дерева одна на всіх, тож у спільному її змінює власник. */
-const canName = (o: Open) => !LOCK && (o.slot === 'own' || (!isLocal(o.slot) && cloud.owns(o.slot)));
+const canName = (o: Open) => !LOCK && o.slot !== 'example' && o.can.own;
 function Rename() {
   const { o } = useCtx();
   const [v, setV] = useState(stock(o.tree.title));
@@ -382,7 +387,7 @@ const HOST = new URLSearchParams(location.search).has('host');
 function Menu({ onSave }: { onSave: () => void }) {
   const { o } = useCtx();
   const [err, setErr] = useState(''), [sure, setSure] = useState(false);
-  const own = o.slot === 'own', shared = !isLocal(o.slot), who = useUser(), owns = shared && cloud.owns(o.slot);
+  const own = o.slot === 'own', shared = !isLocal(o.slot), who = useUser(), owns = shared && o.can.own;
   // Час від створення дерева до п'ятого родича — для сценарію показу (OKR-2)
   const adds = o.undo.filter((c) => c.ops.some((x) => x.table === 'persons' && !x.before && x.after));
   const began = parseInt(o.tree.me.replace(/-/g, '').slice(0, 12), 16), fifth = adds[4] ? Date.parse(adds[4].at) : 0, sec = Math.round((fifth - began) / 1000);
@@ -398,11 +403,11 @@ function Menu({ onSave }: { onSave: () => void }) {
       <div className="form"><header><h2>{t.menu.title}</h2><button className="ic" aria-label={t.form.close} onClick={closeLayer}>×</button></header>
         <div className="fb"><div className="wide">
           <div className="acts col list">
-            {shared && <button className="btn" onClick={() => openLayer({ d: 'kin' })}>{t.cloud.kin}</button>}
+            {shared && !o.can.host && <button className="btn" onClick={() => openLayer({ d: 'share' })}>{t.cloud.who}</button>}
             {own && who && <MoveButton />}
             {(own || shared) && <button className="btn two" onClick={() => openLayer({ d: 'me' })}>{t.menu.me}<small>{named(face(o.ix, o.tree.me).name)}</small></button>}
             {canName(o) && <button className="btn two" onClick={() => openLayer({ d: 'name' })}>{t.menu.rename}<small>{stock(o.tree.title) || t.start.mine}</small></button>}
-            <button className="btn" onClick={onSave}>{LOCK && o.undo.length ? t.gate.send : t.menu.save}</button>
+            {o.can.edit && <button className="btn" onClick={onSave}>{LOCK && o.undo.length ? t.gate.send : t.menu.save}</button>}
             {!LOCK && <><button className="btn" onClick={() => go({ view: 'tree' })}>{who ? t.menu.trees : t.nav.home}</button>
             {!shared && <FileButton label={t.menu.load} className="btn" onError={setErr} />}</>}
           </div>

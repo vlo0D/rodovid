@@ -17,7 +17,7 @@ const PHONE = { cardW: 132, gap: 10, far: 26, head: 36, pad: 14 };
  */
 export function Family({ wide, sel, onPick, onFinds, onAdd }: { wide: boolean; sel?: Id; onPick: (id: Id, host: Id) => void; onFinds: () => void; onAdd: (kind: string, id: Id) => void }) {
   const { o, ui } = useCtx(), ghost = useGhost(), words = useKin(), M = wide ? WIDE : PHONE;
-  const fam = useMemo(() => buildFamily(o.ix, o.root, { parents: ui.isOpen, has: ui.has }), [o, ui]);
+  const fam = useMemo(() => buildFamily(o.ix, o.root, { fixed: !o.can.edit, parents: ui.isOpen, has: ui.has }), [o, ui]);
   const els = useRef(new Map<string, HTMLElement>());
   const { sizes, measured } = useMeasured(fam.units.map((u) => u.key), els);
   const lay = useMemo(() => layoutFamily(fam, { ...M, height: (k) => sizes.get(k) ?? 100 }), [fam, sizes, M]);
@@ -92,6 +92,7 @@ export function Family({ wide, sel, onPick, onFinds, onAdd }: { wide: boolean; s
           // Згорнути предків можна з тієї картки, якої щойно торкнулися: зайвих стрілок на решті немає
           if (!id || c.up === undefined || (c.up && focus !== u.key)) return null;
           const known = mainParents(o.ix, id).length > 0;
+          if (!known && !o.can.edit) return null;
           return (
             <button key={i} className={`more${c.up ? '' : known ? ' closed' : ' plus'}`} style={{ left: b.x + (i + 0.5) * M.cardW, top: b.y }} tabIndex={tab} aria-expanded={c.up}
               aria-label={`${c.up ? t.tree.less : known ? t.tree.parents : t.tree.addParents}: ${named(face(o.ix, id).name)}`} onClick={() => ui.toggle(id, !c.up)}>

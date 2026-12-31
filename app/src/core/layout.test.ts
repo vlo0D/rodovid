@@ -80,6 +80,8 @@ describe('порожні місця (E01-REQ-02)', () => {
     expect(kids([['m', 'f'], ['t', 'm']])).toEqual(['t', 'm']);
     expect(kids([['a', 'f'], ['b', 'f']])).toEqual(['a', 'b']);
     expect(kids([['x', 'u']])).toHaveLength(2);
+    const b = build('me'); b.person('me', 'f'); b.person('t', 'm'); b.family('u', ['t'], ['me']);
+    expect(buildNodes(indexTree(b.tree), 'me', { ...all, fixed: true }).kids.map((n) => n.id), 'лише перегляд').toEqual(['t']);
   });
 });
 

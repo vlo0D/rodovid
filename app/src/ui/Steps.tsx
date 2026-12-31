@@ -10,7 +10,7 @@ import { branches, findCount } from './Scheme';
 /** Те саме дерево сходинками: телефон, а на комп'ютері кнопка «Списком». */
 export function Steps({ sel, onPick, onFinds, onAdd }: { sel?: Id; onPick: (id: Id, host: Id) => void; onFinds: () => void; onAdd: (kind: string, id: Id) => void }) {
   const { o, ui } = useCtx(), ghost = useGhost();
-  const root = useMemo(() => buildNodes(o.ix, o.root, { isOpen: ui.isOpen }), [o, ui]);
+  const root = useMemo(() => buildNodes(o.ix, o.root, { fixed: !o.can.edit, isOpen: ui.isOpen }), [o, ui]);
   const box = useRef<HTMLDivElement>(null);
   const tops = useRef(new Map<Id, number>());
   const branch = useMemo(() => branches(o), [o]);
@@ -57,7 +57,7 @@ export function Steps({ sel, onPick, onFinds, onAdd }: { sel?: Id; onPick: (id: 
       <li key={n.key}>
         <div className={`step b${branch(id)}${sel === id ? ' sel' : ''}`} data-step={id}>
           <CardBody id={id} sel={sel} active kin repeat={n.repeat} finds={findCount(o, id)} onPick={onPick} onFinds={onFinds} />
-          {!n.repeat && n.gen > 0 && <button className="tg up" aria-expanded={n.kids.length > 0} aria-label={`${known ? t.tree.parents : n.kids.length ? t.tree.hideAdd : t.tree.addParents}: ${named(face(o.ix, id).name)}`} onClick={() => ui.toggle(id, !n.kids.length)}>{known ? t.tree.parents : n.kids.length ? t.tree.hideAdd : t.tree.addParents}</button>}
+          {!n.repeat && n.gen > 0 && (known || o.can.edit) && <button className="tg up" aria-expanded={n.kids.length > 0} aria-label={`${known ? t.tree.parents : n.kids.length ? t.tree.hideAdd : t.tree.addParents}: ${named(face(o.ix, id).name)}`} onClick={() => ui.toggle(id, !n.kids.length)}>{known ? t.tree.parents : n.kids.length ? t.tree.hideAdd : t.tree.addParents}</button>}
         </div>
         {n.kids.length > 0 && <ul className={`up b${branch(id)}${n.gen < 4 ? ' in' : ''}`}>{n.kids.map(item)}</ul>}
       </li>

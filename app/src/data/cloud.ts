@@ -3,17 +3,32 @@ import type { ChangeSet } from '../core/changes';
 import { filesIn } from '../core/tree';
 import type { Id, Tree } from '../core/types';
 import { came, leave } from './google';
-import { StaleError, type Head, type Saved, type Slot, type TreeRepository } from './repository';
+import { StaleError, type Can, type Head, type Saved, type Slot, type TreeRepository } from './repository';
 
 /** Адреса сервера й відкритий ключ. Без них сайт працює лише в браузері, як і раніше. */
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined, KEY = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
 export const hasCloud = !!URL_ && !!KEY && typeof window !== 'undefined';
 
 export interface User { id: string; name: string; email: string }
-export interface Shelf { id: string; title: string; people: number; role: 'owner' | 'editor'; members: number }
-export interface Kin { members: { id: string; name: string; role: 'owner' | 'editor'; person: Id | null; me: boolean }[]; invites: { id: string; label: string; person: Id | null }[] }
+/** Права, які роздає власник. */
+export type Right = 'viewer' | 'editor';
+export type Role = 'owner' | Right;
+export interface Shelf { id: string; title: string; people: number; role: Role; members: number }
+export interface Kin {
+  /** Чи впускаю людей я. Лише тоді видно посилання, пошти й запити. */
+  host: boolean; link: string | null;
+  /** Хто впускає, крім власника, і з якими правами. */
+  door: 'owner' | 'editor'; fresh: Right;
+  members: { id: string; name: string; role: Role; person: Id | null; me: boolean; /** Хто впустив, якщо не я. */ by: string | null }[];
+  /** Додані наперед за поштою, ще не входили. */
+  guests: { email: string; role: Right; /** Чи можу прибрати я. */ mine: boolean }[];
+  /** sure — пошту підтвердив Google. */
+  asks: { id: string; name: string; email: string; sure: boolean }[];
+}
+/** in — у дереві; new — можна попросити доступ; off — посилання не діє; mixed — у записі і пароль, і Google, тож невідомо, чий він. */
+export type Knock = { state: 'in'; tree: string; person: Id | null } | { state: 'new' | 'waiting' | 'refused' | 'off' | 'mixed' };
 /** Чому не вийшло. Текст для людини дає словник. */
-export class CloudError extends Error { constructor(public code: 'taken' | 'wrong' | 'weak' | 'email' | 'closed' | 'net') { super(code); this.name = 'CloudError'; } }
+export class CloudError extends Error { constructor(public code: 'taken' | 'wrong' | 'weak' | 'email' | 'closed' | 'many' | 'net') { super(code); this.name = 'CloudError'; } }
 
 let client: Promise<SupabaseClient> | undefined;
 /** Бібліотеку вантажимо окремо: без входу вона не потрібна. */
@@ -21,7 +36,7 @@ const supa = () => (client ??= import('@supabase/supabase-js').then((m) => m.cre
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error, status } = await (await supa()).rpc(fn, args);
-  if (error) throw new CloudError(error.code === '42501' || status === 401 || status === 403 ? 'closed' : 'net');
+  if (error) throw new CloudError(error.code === '42501' || status === 401 || status === 403 ? 'closed' : error.code === '54000' ? 'many' : 'net');
   return data as T;
 }
 
@@ -66,10 +81,17 @@ export interface Added { name: string; me: boolean; at: string }
 export const authorsOf = (tree: string) => rpc<Record<Id, Added>>('authors_of', { tree });
 export const kinOf = (tree: string) => rpc<Kin>('kin_of', { tree });
 export const removeMember = (tree: string, member: string) => rpc<null>('remove_member', { tree, member });
-export const revokeInvite = (tree: string, invite: string) => rpc<null>('revoke_invite', { tree, invite });
-export const inviteInfo = (token: string) => rpc<{ title: string } | null>('invite_info', { token });
-export const joinTree = (token: string) => rpc<string | null>('join_tree', { token });
-export const invite = async (tree: string, person: Id | null, label: string) => `${location.origin}${location.pathname}#/join/${await rpc<string>('invite', { tree, person, label })}`;
+/** who — номер учасника або пошта того, хто ще не входив. */
+export const setRole = (tree: string, who: string, role: Right) => rpc<null>('set_role', { tree, who, role });
+export const setShare = (tree: string, door: Kin['door'], fresh: Right) => rpc<null>('set_share', { tree, door, fresh });
+export const setLink = (tree: string, live: boolean) => rpc<string | null>('set_link', { tree, live });
+export const addGuests = (tree: string, emails: string[]) => rpc<null>('add_guests', { tree, emails });
+export const dropGuest = (tree: string, email: string) => rpc<null>('drop_guest', { tree, email });
+export const admit = (tree: string, who: string, yes: boolean) => rpc<null>('admit', { tree, who, yes });
+export const linkUrl = (token: string) => `${location.origin}${location.pathname}#/join/${token}`;
+/** Чи діє посилання. Більше без входу не видно нічого. */
+export const isLive = async (token: string) => !!(await rpc<object | null>('invite_info', { token }));
+export const knock = (token: string, ask = false) => rpc<Knock>('knock', { token, ask });
 
 const LANES = 6;
 /** По кілька знімків одразу: сто сканів по черзі йшли б пів хвилини. */
@@ -90,21 +112,22 @@ export async function deleteTree(id: string, tree: Tree) {
   await rpc('delete_tree', { tree: id });
 }
 
-interface Row { doc: Tree; seq: number; person: Id | null; role?: Shelf['role'] }
+interface Row { doc: Tree; seq: number; person: Id | null; role?: Role; host?: boolean }
+const canOf = (role: Role, host = false): Can => ({ edit: role !== 'viewer', host, own: role === 'owner' });
 /** AD-7: те саме сховище, але дерево лежить на сервері й спільне. «Ви» в кожного свої, історія повернень теж. */
 class CloudRepository implements TreeRepository {
   readonly durable = true;
-  private mine = new Map<Slot, { title: string; role: Shelf['role']; base: Id; me: Id; undo: ChangeSet[]; redo: ChangeSet[] }>();
+  private mine = new Map<Slot, { title: string; can: Can; base: Id; me: Id; undo: ChangeSet[]; redo: ChangeSet[] }>();
 
   private saved(slot: Slot, r: Row): Saved {
     const has = (x?: Id | null): x is Id => !!x && !!r.doc.persons?.[x];
     // Людину, від імені якої дивимося, міг видалити хтось інший
     const me = [r.person, r.doc.me, Object.keys(r.doc.persons ?? {})[0]].find(has) ?? r.doc.me, was = this.mine.get(slot);
-    const m = { title: r.doc.title, role: r.role ?? was?.role ?? 'editor', base: r.doc.me, me, undo: was?.undo ?? [], redo: was?.redo ?? [] };
+    const m = { title: r.doc.title, can: r.role ? canOf(r.role, r.host) : was?.can ?? canOf('viewer'), base: r.doc.me, me, undo: was?.undo ?? [], redo: was?.redo ?? [] };
     this.mine.set(slot, m);
     return { tree: { ...r.doc, me }, undo: m.undo, redo: m.redo, seq: r.seq };
   }
-  owns(slot: Slot) { return this.mine.get(slot)?.role === 'owner'; }
+  can(slot: Slot) { return this.mine.get(slot)?.can ?? canOf('viewer'); }
   async load(slot: Slot) { const r = await rpc<Row | null>('load_tree', { tree: slot }); return r ? this.saved(slot, r) : undefined; }
   async save(slot: Slot, s: Saved, changes: ChangeSet[] = []) {
     const m = this.mine.get(slot)!, { me } = s.tree;
@@ -116,7 +139,11 @@ class CloudRepository implements TreeRepository {
     Object.assign(m, { title: s.tree.title, base, undo: s.undo, redo: s.redo });
     return r.seq;
   }
-  head(slot: Slot) { return rpc<Head | null>('tree_head', { tree: slot }); }
+  async head(slot: Slot) {
+    const h = await rpc<(Head & { role: Role; host: boolean }) | null>('tree_head', { tree: slot }), m = this.mine.get(slot);
+    if (h && m) m.can = canOf(h.role, h.host);
+    return h;
+  }
   async remove(slot: Slot) { const s = await this.load(slot); if (s) await deleteTree(slot, s.tree); }
   async putFile(key: string, b: Blob, slot: Slot = '') {
     const { error } = await (await supa()).storage.from('scans').upload(`${slot}/${key}`, b, { contentType: b.type, upsert: true });

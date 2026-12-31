@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run src",
+    "test": "vitest run",
     "e2e": "playwright test",
     "build:cloud": "VITE_SUPABASE_URL=http://127.0.0.1:5193 VITE_SUPABASE_KEY=test vite build --outDir dist-cloud",
     "deploy": "node scripts/deploy.mjs",

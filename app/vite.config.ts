@@ -20,6 +20,6 @@ export default defineConfig({
   plugins: [react(), ...(process.env.SINGLE ? [viteSingleFile()] : [pdfParts])],
   define: { __PDF__: JSON.stringify(!process.env.SINGLE) },
   build: { outDir: process.env.SINGLE ? 'dist-single' : 'dist', target: 'es2022' },
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'e2e/cloud/*.test.ts'] },
   server: { port: 5178, strictPort: true },
 });

@@ -22,10 +22,10 @@ export function Materials() {
   const all = useMemo(() => Object.values(o.tree.materials).sort(byDate), [o]);
   const words = norm(q).split(' ').filter(Boolean);
   const list = all.filter((m) => (!type || m.type === type) && words.every((w) => `${norm(`${m.title} ${m.date?.text ?? ''} ${dateText(m.date)} ${m.year ?? ''} ${m.text ?? ''}`)} ${m.people.map((p) => allNames(o.ix, p)).join(' ')}`.includes(w)));
-  if (!all.length) return <div className="in empty"><h2>{t.mats.empty}</h2><button className="btn pri" onClick={() => openLayer({ d: 'file' })}>{t.mats.add}</button></div>;
+  if (!all.length) return <div className="in empty"><h2>{t.mats.empty}</h2>{o.can.edit && <button className="btn pri" onClick={() => openLayer({ d: 'file' })}>{t.mats.add}</button>}</div>;
   return (
     <div className="in"><h2 className="vh">{t.mats.title}</h2>
-      <div className="bar"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t.mats.search} placeholder={t.mats.search} /><button className="btn" onClick={() => openLayer({ d: 'file' })}>{t.mats.add}</button></div>
+      <div className="bar"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t.mats.search} placeholder={t.mats.search} />{o.can.edit && <button className="btn" onClick={() => openLayer({ d: 'file' })}>{t.mats.add}</button>}</div>
       <div className="chips" role="group" aria-label={t.mats.type}>{(['', ...TYPES] as const).filter((k) => !k || all.some((m) => m.type === k)).map((k) => <button key={k} className="btn" aria-pressed={type === k} onClick={() => setType(k)}>{k ? t.mats.types[k] : t.mats.all}</button>)}</div>
       {list.length ? <div className="tiles">{list.map((m) => <Tile key={m.id} m={m} onOpen={() => openLayer({ m: m.id })} />)}</div> : <p className="mu">{t.mats.none}</p>}
     </div>
@@ -58,7 +58,7 @@ export function Viewer({ id }: { id: Id }) {
         {about.length > 0 && <h3>{t.mats.about}</h3>}
         <ul className="rel">{about.map((p) => <li key={p}><button onClick={() => openPerson(p)}><span className="nm">{named(face(o.ix, p).name)}</span></button></li>)}</ul>
         {proves.length > 0 && <><h3>{t.mats.proves}</h3><ul className="plain">{proves.map(({ c, x }) => <li key={c.id}>{t.facts[x.kind]}: {[dated(x), x.place, x.name && named(x.name)].filter(Boolean).join(', ')}{c.quote && <><br /><q>{c.quote}</q></>}</li>)}</ul></>}
-        {file && <div className="acts"><button className="btn" onClick={() => void save()}>{file.doc ? t.mats.savePdf : t.mats.saveScan}</button><button className="btn bad" onClick={() => { commit(removeMaterial(o.tree, id, act('materialGone'))); closeLayer(); }}><Icon name="bin" />{t.mats.remove}</button></div>}
+        {file && <div className="acts"><button className="btn" onClick={() => void save()}>{file.doc ? t.mats.savePdf : t.mats.saveScan}</button>{o.can.edit && <button className="btn bad" onClick={() => { commit(removeMaterial(o.tree, id, act('materialGone'))); closeLayer(); }}><Icon name="bin" />{t.mats.remove}</button>}</div>}
         {err && <p className="warn" role="alert">{err}</p>}
       </div>
     </Dialog>

@@ -146,6 +146,7 @@ export const Linked = ({ text }: { text: string }) => <>{linked(text).map((p, i)
 export const useFace = (id: Id) => face(useCtx().o.ix, id);
 
 const ICONS = {
+  share: 'M18 2.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M6 9.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M18 16a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M8.4 10.65l7.2-4M8.4 13.35l7.2 4',
   out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11', redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1', done: 'm5 12 5 5L20 7',
   bin: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5', scheme: 'M3 9.5h6v5H3zM15 3.5h6v5h-6zM15 15.5h6v5h-6zM9 12h3M15 6h-3v12h3', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', gens: 'm5 17 5-5-5-5M13 17l5-5-5-5', fit: 'M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5',

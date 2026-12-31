@@ -31,8 +31,8 @@ function Item({ p, i }: { p: Proposal; i: ProposalItem }) {
         <p><button className="lnk" onClick={() => openPerson(i.person)}>{named(f.name)}</button> <span className="mu">{words(i.person).toLowerCase()}</span></p>
         {i.sure !== 'high' && <p className="warn">{t.finds.unsure}</p>}
         {isStale(o.ix, i) && <p className="warn">{t.finds.stale}</p>}
-        {i.state !== 'pending' ? <p className="said">{i.state === 'accepted' ? `✓ ${t.finds.yesDone}` : `× ${t.finds.noDone}`} <button className="lnk" onClick={rethink}>{t.panel.rethink}</button></p>
-          : ask && other ? (
+        {i.state !== 'pending' ? <p className="said">{i.state === 'accepted' ? `✓ ${t.finds.yesDone}` : `× ${t.finds.noDone}`} {o.can.edit && <button className="lnk" onClick={rethink}>{t.panel.rethink}</button>}</p>
+          : !o.can.edit ? <p className="mu">{t.mats.unchecked}</p> : ask && other ? (
             <div className="which" role="group" aria-label={t.finds.which}>
               <p><b>{t.finds.which}</b></p>
               <button className="btn" onClick={() => put('accepted', true)}>{t.finds.fromRecord(meaning(i))}</button>
