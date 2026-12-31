@@ -5,7 +5,8 @@ import type { Id } from '../core/types';
 import { t } from '../i18n';
 import { Board, useMeasured } from './Board';
 import { sibText } from './Card';
-import { given, hollow, Icon, lifeYears, Mark, named, short, unionTitle, useCtx, useGhost, useKin } from './kit';
+import { given, hollow, lifeYears, Mark, named, short, unionTitle, useCtx, useGhost, useKin } from './kit';
+import { Icon } from './parts';
 import { branches, findCount } from './Scheme';
 
 const WIDE = { cardW: 168, gap: 14, far: 40, head: 44, pad: 24 };

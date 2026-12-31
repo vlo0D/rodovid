@@ -111,7 +111,7 @@ test('E01-REQ-10 — дерево, змінене в іншій вкладці, 
   await expect(other.person('Оксана')).toBeVisible();
   await app.addTo('Оксана', t.add.father, { given: 'Іван' });
   await expect(other.person('Іван')).toBeVisible();
-  await expect(other.toast).toContainText('Дерево змінено в іншій вкладці. Показуємо свіже.');
+  await expect(other.toast).toContainText('Дерево оновлено: його змінено в іншій вкладці.');
 });
 
 test('E01-REQ-11 — зберегти файлом, стерти, відкрити знову: те саме дерево з тим самим фото', async ({ app, page }) => {

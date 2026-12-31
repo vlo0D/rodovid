@@ -199,7 +199,7 @@ test.describe('перевірки', () => {
     const d = await app.add(t.add.father);
     await app.fill(d, { given: 'Іван', surname: 'Левченко' });
     await d.getByRole('button', { name: 'Це він', exact: true }).click();
-    await expect(d.getByRole('status')).toContainText('Так людина стала б власним предком. Перевірте, кого до кого додаєте.');
+    await expect(d.getByRole('status')).toContainText('Так людина стане предком самої себе. Перевірте, кого додаєте.');
     await expect(d, 'форма лишається відкритою, введене не губиться').toBeVisible();
     await expect(d.getByLabel(t.form.given, { exact: true })).toHaveValue('Іван');
     expect((await app.stored()).tree, 'дерево не змінилося').toEqual(before.tree);
@@ -213,7 +213,7 @@ test.describe('перевірки', () => {
     const d = await app.add(t.add.child);
     await app.fill(d, { sex: 'Син', given: 'Іван', surname: 'Левченко' });
     await d.getByRole('button', { name: 'Це він', exact: true }).click();
-    await expect(d.getByRole('status')).toContainText('Так людина стала б власним предком.');
+    await expect(d.getByRole('status')).toContainText('Так людина стане предком самої себе.');
     expect((await app.stored()).tree).toEqual(before.tree);
   });
 });

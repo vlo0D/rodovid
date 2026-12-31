@@ -3,7 +3,8 @@ import { sibsFirst } from '../core/family';
 import { sibsKey } from '../core/kinship';
 import { face, mainParents, siblings } from '../core/tree';
 import { t } from '../i18n';
-import { Icon, short, useCtx } from './kit';
+import { short, useCtx } from './kit';
+import { Button, Switch, Tool } from './parts';
 import { go, route } from './route';
 
 /** Дерево знову від «Ви»; відкрита панель лишається, тож людина вертається туди, звідки пішла. */
@@ -23,18 +24,16 @@ export function Tools({ wide }: { wide: boolean }) {
   // Усе й так видно від початку: розкривати нічого
   const flat = ups.every(([, g]) => ui.first(g)), name = face(o.ix, o.root).name, away = o.root !== o.tree.me;
   const Toggle = ({ icon, label, on, off, flip }: { icon: 'gens' | 'sibs'; label: string; on: boolean; off: boolean; flip: () => void }) => (
-    <button className="tool" aria-pressed={on && !off} aria-disabled={off} onClick={off ? undefined : () => { ui.hold(); flip(); }}><Icon name={icon} />{label}</button>
+    <Tool icon={icon} aria-pressed={on && !off} aria-disabled={off} onClick={off ? undefined : () => { ui.hold(); flip(); }}>{label}</Tool>
   );
   return (
     <div className="tools" role="group" aria-label={t.tree.tools}>
-      <div className="seg mode" role="group" aria-label={t.tree.look}>
-        {(['family', 'scheme', 'list'] as const).map((k) => <button key={k} aria-pressed={ui.look === k} onClick={() => ui.setLook(k)}><Icon name={k} />{t.tree[k]}</button>)}
-      </div>
+      <Switch className="mode" icons label={t.tree.look} value={ui.look} options={(['family', 'scheme', 'list'] as const).map((k) => [k, t.tree[k]])} onChange={ui.setLook} />
       {Toggle({ icon: 'gens', label: wide ? t.tree.allGens : t.tree.shortGens, on: deep, off: flat && deep, flip: () => ui.openAll(deep ? null : ups.map(([id]) => id)) })}
       {Toggle({ icon: 'sibs', label: t.family.siblings, on: spread, off: !sibs.length, flip: () => ui.flipAll(sibs.map(([k]) => k), !spread || (sibs.every(([, g]) => was(g)) ? false : null)) })}
       {away
-        ? <div className="away"><span>{t.tree.from([wide && name.surname, short(name)].filter(Boolean).join(' '))}</span><button className="btn pri" onClick={home}>‹ {t.tree.mine}</button></div>
-        : <button className="tool me" title={t.tree.me} onClick={() => ui.reveal(o, o.tree.me)}><Icon name="me" />{t.tree.i}</button>}
+        ? <div className="away"><span>{t.tree.from([wide && name.surname, short(name)].filter(Boolean).join(' '))}</span><Button kind="main" onClick={home}>‹ {t.tree.mine}</Button></div>
+        : <Tool className="me" icon="me" title={t.tree.me} onClick={() => ui.reveal(o, o.tree.me)}>{t.tree.i}</Tool>}
     </div>
   );
 }

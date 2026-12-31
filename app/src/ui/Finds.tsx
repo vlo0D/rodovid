@@ -5,6 +5,7 @@ import { face, pendingItems } from '../core/tree';
 import type { Proposal, ProposalItem } from '../core/types';
 import { act, t } from '../i18n';
 import { dated, named, Picture, sourceOf, useAct, useCtx, useKin } from './kit';
+import { Actions, Alert, Button, Empty, Hint, More, Note } from './parts';
 import { go, openLayer, openPerson } from './route';
 
 const meaning = (i: ProposalItem) => [dated(i), i.place, i.name && named(i.name), i.text].filter(Boolean).join(', ');
@@ -26,24 +27,26 @@ function Item({ p, i }: { p: Proposal; i: ProposalItem }) {
     <li className={`fact ${i.state}`}>
       {i.region && <button className="crop" onClick={() => openLayer({ m: m.id })}><span className="vh">{t.finds.whole}</span><span aria-hidden="true"><Picture m={m} region={i.region} crop /></span></button>}
       <div className="ft">
-        <p className="mu"><q>{i.quote}</q></p>
-        <p className="big"><b>{t.finds.kinds[i.kind]}:</b> {meaning(i)}</p>
-        <p><button className="lnk" onClick={() => openPerson(i.person)}>{named(f.name)}</button> <span className="mu">{words(i.person).toLowerCase()}</span></p>
-        {i.sure !== 'high' && <p className="warn">{t.finds.unsure}</p>}
-        {isStale(o.ix, i) && <p className="warn">{t.finds.stale}</p>}
-        {i.state !== 'pending' ? <p className="said">{i.state === 'accepted' ? `✓ ${t.finds.yesDone}` : `× ${t.finds.noDone}`} {o.can.edit && <button className="lnk" onClick={rethink}>{t.panel.rethink}</button>}</p>
-          : !o.can.edit ? <p className="mu">{t.mats.unchecked}</p> : ask && other ? (
-            <div className="which" role="group" aria-label={t.finds.which}>
+        <Hint><q>{i.quote}</q></Hint>
+        <p className="claim"><b>{t.finds.kinds[i.kind]}:</b> {meaning(i)}</p>
+        <p><Button kind="text" onClick={() => openPerson(i.person)}>{named(f.name)}</Button> {words(i.person).toLowerCase()}</p>
+        {i.sure !== 'high' && <Alert quiet>{t.finds.unsure}</Alert>}
+        {isStale(o.ix, i) && <Alert quiet>{t.finds.stale}</Alert>}
+        {i.state !== 'pending' ? <p className="said">{i.state === 'accepted' ? `✓ ${t.finds.yesDone}` : `× ${t.finds.noDone}`} {o.can.edit && <Button kind="text" onClick={rethink}>{t.panel.rethink}</Button>}</p>
+          : !o.can.edit ? <Hint>{t.mats.unchecked}</Hint> : ask && other ? (
+            <Note label={t.finds.which}>
               <p><b>{t.finds.which}</b></p>
-              <button className="btn" onClick={() => put('accepted', true)}>{t.finds.fromRecord(meaning(i))}</button>
-              <button className="btn" onClick={() => put('accepted', false)}>{t.finds.fromTree(`${[dated(other), other.place].filter(Boolean).join(', ')}${sourceOf(other) ? ` (${sourceOf(other)})` : ''}`)}</button>
-              <button className="btn quiet" onClick={() => put('accepted', false)}>{t.finds.dontKnow}</button>
-            </div>
+              <Actions col>
+                <Button onClick={() => put('accepted', true)}>{t.finds.fromRecord(meaning(i))}</Button>
+                <Button onClick={() => put('accepted', false)}>{t.finds.fromTree(`${[dated(other), other.place].filter(Boolean).join(', ')}${sourceOf(other) ? ` (${sourceOf(other)})` : ''}`)}</Button>
+                <Button onClick={() => put('accepted', false)}>{t.finds.dontKnow}</Button>
+              </Actions>
+            </Note>
           ) : (
-            <div className="acts">
-              <button className="btn pri" onClick={() => (other ? setAsk(true) : put('accepted'))}>{t.finds.yes}</button>
-              <button className="btn" onClick={() => put('rejected')}>{t.finds.no}</button>
-            </div>
+            <Actions>
+              <Button kind="main" onClick={() => (other ? setAsk(true) : put('accepted'))}>{t.finds.yes}</Button>
+              <Button onClick={() => put('rejected')}>{t.finds.no}</Button>
+            </Actions>
           )}
       </div>
     </li>
@@ -54,7 +57,7 @@ export function Finds({ onExample }: { onExample: () => void }) {
   const { o } = useCtx();
   const list = Object.values(o.tree.proposals);
   if (!list.length) return (
-    <div className="in empty"><h2>{t.finds.empty}</h2><p>{t.finds.emptyWhy}</p>{o.slot === 'own' && <button className="btn" onClick={onExample}>{t.finds.example}</button>}</div>
+    <Empty title={t.finds.empty}><p>{t.finds.emptyWhy}</p>{o.slot === 'own' && <Button onClick={onExample}>{t.finds.example}</Button>}</Empty>
   );
   return (
     <div className="in"><h2 className="vh">{t.finds.title}</h2>
@@ -62,9 +65,9 @@ export function Finds({ onExample }: { onExample: () => void }) {
         const left = pendingItems(p);
         return (
           <article className="find" key={p.id}>
-            <header><h3>{p.title}</h3>{o.slot === 'example' && <p className="mu">{t.finds.prepared}</p>}</header>
-            <details><summary>{t.finds.why}</summary><p>{p.why}</p></details>
-            {!left && <div className="acts"><button className="btn" onClick={() => { go({ slot: o.slot, view: 'tree' }); openPerson(p.items[0]!.person, 'tree'); }}>{t.tree.showHere}</button></div>}
+            <header><h3>{p.title}</h3>{o.slot === 'example' && <Hint>{t.finds.prepared}</Hint>}</header>
+            <More title={t.finds.why}><p>{p.why}</p></More>
+            {!left && <Actions><Button onClick={() => { go({ slot: o.slot, view: 'tree' }); openPerson(p.items[0]!.person, 'tree'); }}>{t.tree.showHere}</Button></Actions>}
             <ul>{p.items.map((i) => <Item key={i.id} p={p} i={i} />)}</ul>
           </article>
         );

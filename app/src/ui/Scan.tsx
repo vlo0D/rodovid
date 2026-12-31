@@ -4,6 +4,7 @@ import type { Material } from '../core/types';
 import { store } from '../data/store';
 import { t } from '../i18n';
 import { Picture } from './kit';
+import { Button, IconButton, Strip } from './parts';
 import { openPdf, pageImage, PDF } from './pdf';
 import { useZoomGestures, type Point } from './zoom';
 
@@ -63,13 +64,13 @@ export function Scan({ m, region }: { m: Material; region?: { x: number; y: numb
         onClick={(e) => { if (moved.current || !size || (e.target as HTMLElement).closest('button')) return; const r = e.currentTarget.getBoundingClientRect(); zoomTo(zoom > 1 ? 1 : near, { x: e.clientX - r.left, y: e.clientY - r.top }); }}>
         <div className="pic" ref={pic} style={size ? { width: base * zoom } : undefined}>{n > 1 && doc ? <Page key={n} doc={doc} n={n} /> : <Picture m={m} region={region} again />}</div>
       </div>
-      {pages > 1 && <div className="seg zoom turn" role="group" aria-label={t.mats.pages(pages)}>
-        <button aria-label={t.mats.prev} title={t.mats.prev} aria-disabled={n === 1} onClick={() => n > 1 && turn(n - 1)}>‹</button><span aria-live="polite">{t.mats.page(n, pages)}</span><button aria-label={t.mats.next} title={t.mats.next} aria-disabled={n === pages} onClick={() => n < pages && turn(n + 1)}>›</button>
-      </div>}
-      {size && <div className="seg zoom" role="group" aria-label={t.tree.zoom}>
-        <button aria-label={t.mats.zoomIn} title={t.mats.zoomIn} onClick={() => zoomTo(zoom * 1.5)}>+</button>
-        {zoom > 1 && <button aria-label={t.mats.zoomOut} title={t.mats.zoomOut} onClick={() => zoomTo(zoom / 1.5 < 1.1 ? 1 : zoom / 1.5)}>−</button>}
-      </div>}
+      {pages > 1 && <Strip turn label={t.mats.pages(pages)}>
+        <IconButton icon="left" label={t.mats.prev} aria-disabled={n === 1} onClick={() => n > 1 && turn(n - 1)} /><span aria-live="polite">{t.mats.page(n, pages)}</span><IconButton icon="right" label={t.mats.next} aria-disabled={n === pages} onClick={() => n < pages && turn(n + 1)} />
+      </Strip>}
+      {size && <Strip label={t.tree.zoom}>
+        <IconButton icon="plus" label={t.mats.zoomIn} onClick={() => zoomTo(zoom * 1.5)} />
+        {zoom > 1 && <IconButton icon="minus" label={t.mats.zoomOut} onClick={() => zoomTo(zoom / 1.5 < 1.1 ? 1 : zoom / 1.5)} />}
+      </Strip>}
     </div>
   );
 }
@@ -96,5 +97,5 @@ function Page({ doc, n }: { doc: string; n: number }) {
     return () => { live = false; if (made) URL.revokeObjectURL(made); };
   }, [doc, n, again]);
   if (url) return <img src={url} alt="" />;
-  return <span className="nopic">{url === null ? <>{t.mats.failed}<button className="btn" onClick={() => setAgain(again + 1)}>{t.mats.again}</button></> : t.mats.loading}</span>;
+  return <span className="nopic">{url === null ? <>{t.mats.failed}<Button onClick={() => setAgain(again + 1)}>{t.mats.again}</Button></> : t.mats.loading}</span>;
 }

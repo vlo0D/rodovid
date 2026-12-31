@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ChangeSet } from '../core/changes';
 import { ConflictError } from '../core/changes';
 import { sortKey } from '../core/dates';
@@ -9,6 +9,7 @@ import { actText, bare, capital, dateText, kinWords, stock, t } from '../i18n';
 import { isLocal } from '../data/repository';
 import { store, type Open } from '../data/store';
 import type { TreeUi } from './tree-ui';
+import { Button } from './parts';
 import { SampleScan } from './SampleScan';
 
 export interface Ctx { o: Open; ui: TreeUi; say: (msg: string, undo?: boolean) => void }
@@ -26,13 +27,6 @@ function anchorOf(o: Open, cs?: ChangeSet): Id | undefined {
   const near = cs.ops.flatMap((x) => { const r = (x.after ?? x.before) as { child?: Id; parent?: Id | null; subject?: Id; partners?: Id[] }; return [r.subject, r.child, r.parent, ...(r.partners ?? [])]; });
   const id = near.find((x) => x && o.tree.persons[x] && !moved.has(x));
   return id ? o.at.place.get(id)?.host : undefined;
-}
-/** Повертає вибір клавіатури туди, де людина працювала, якщо кнопки вже немає. */
-export function refocus(id?: Id) {
-  requestAnimationFrame(() => {
-    if (document.activeElement && document.activeElement !== document.body) return;
-    (id ? document.querySelector<HTMLElement>(`.body main [data-p="${CSS.escape(id)}"]`) : document.querySelector<HTMLElement>('.panel .new'))?.focus({ preventScroll: true });
-  });
 }
 /** Застосовує зміну, тримаючи на місці картку, з якої почато дію. */
 export function useAct() {
@@ -145,15 +139,6 @@ export function FullName({ f }: { f: Face }) {
 export const Linked = ({ text }: { text: string }) => <>{linked(text).map((p, i) => (p.url ? <a key={i} href={p.url} target="_blank" rel="noopener noreferrer">{p.text}</a> : p.text))}</>;
 export const useFace = (id: Id) => face(useCtx().o.ix, id);
 
-const ICONS = {
-  share: 'M18 2.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M6 9.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M18 16a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M8.4 10.65l7.2-4M8.4 13.35l7.2 4',
-  out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11', redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
-  copy: 'M9 9h11v11H9zM5 15H4V4h11v1', done: 'm5 12 5 5L20 7',
-  bin: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5', scheme: 'M3 9.5h6v5H3zM15 3.5h6v5h-6zM15 15.5h6v5h-6zM9 12h3M15 6h-3v12h3', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', gens: 'm5 17 5-5-5-5M13 17l5-5-5-5', fit: 'M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5',
-  sibs: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75', down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6', family: 'M2.5 3.5h11v6h-11zM8 3.5v6M8 9.5v4M4.5 18v-4.5h14V18M2.5 18h5v3.5h-5zM16 18h5v3.5h-5z', eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', shut: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M4 20 20 4', me: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8', more: 'M5 12h.01M12 12h.01M19 12h.01',
-};
-export const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg className="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d={ICONS[name]} /></svg>;
-
 // ---------- картинки ----------
 const urls = new Map<string, string>();
 /** undefined — ще вантажиться, null — файла немає, '' — не завантажився, бо зник зв'язок. n — котра це спроба. */
@@ -179,7 +164,7 @@ export function Picture({ m, region, crop, wait, again }: { m: Material; region?
   if (m.file?.kind === 'sample') return <SampleScan name={m.file.name} region={region} crop={crop} />;
   if (wait) return null;
   if (m.file && url === undefined) return <span className="nopic">{t.mats.loading}</span>;
-  if (url === '') return <span className="nopic">{t.mats.failed}{again && <button className="btn" onClick={() => setN(n + 1)}>{t.mats.again}</button>}</span>;
+  if (url === '') return <span className="nopic">{t.mats.failed}{again && <Button onClick={() => setN(n + 1)}>{t.mats.again}</Button>}</span>;
   return url ? <img src={url} alt={m.title} /> : <span className="nopic">{m.file ? t.mats.gone : t.mats.noScan}</span>;
 }
 /** Про кого запис: поки його не звірено, людей називає пропозиція. */
@@ -213,23 +198,6 @@ export function Tile({ m, onOpen }: { m: Material; onOpen: () => void }) {
   );
 }
 
-// ---------- діалог ----------
-export function Dialog({ label, onClose, children, className }: { label: string; onClose: () => void; children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current!, from = document.activeElement as HTMLElement | null;
-    if (!d.open) d.showModal();
-    // На телефоні клавіатура закрила б форму, тож поле вибираємо лише там, де є миша
-    if (matchMedia('(hover: hover)').matches) d.querySelector<HTMLElement>('[data-first]')?.focus();
-    return () => { if (d.open) d.close(); if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true }); else refocus(); };
-  }, []);
-  return (
-    <dialog ref={ref} aria-label={label} className={className} onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); onClose(); } }}
-      onPointerDown={(e) => { if (e.target === ref.current) onClose(); }}>
-      {children}
-    </dialog>
-  );
-}
 export function useWide(q = '(min-width: 700px)') {
   const [w, set] = useState(() => matchMedia(q).matches);
   useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]);

@@ -47,17 +47,19 @@ typography:
   body: { fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', fontSize: '1rem', fontWeight: 400, lineHeight: 1.45 }
   title: { fontFamily: '"Alegreya Variable", Georgia, serif', fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.12 }
   card-name: { fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', fontSize: '1rem', fontWeight: 650, lineHeight: 1.3 }
-  small: { fontSize: '0.875rem', fontWeight: 400, lineHeight: 1.35 }
-rounded: { md: '8px', lg: '10px', full: '9999px' }
+  small: { fontSize: '0.9375rem', fontWeight: 400, lineHeight: 1.35 }
+  heading: { fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.3 }
+  card-small: { fontSize: '0.875rem', fontWeight: 400, lineHeight: 1.3 }
+rounded: { md: '10px', full: '9999px' }
 spacing: { '1': '4px', '2': '8px', '3': '12px', '4': '16px', '6': '24px', '8': '32px', target: '44px', card-w: '252px', gap-x: '44px', gap-y: '14px' }
 components:
-  person-card: { background: '{colors.surface}', border: '{colors.border}', radius: '{rounded.lg}', width: '{spacing.card-w}' }
+  person-card: { background: '{colors.surface}', border: '{colors.border}', radius: '{rounded.md}', width: '{spacing.card-w}' }
   person-card-selected: { outline: '{colors.accent}' }
   button-primary: { background: '{colors.primary}', color: '{colors.on-primary}', radius: '{rounded.md}', minHeight: '{spacing.target}' }
   button: { background: '{colors.hover}', color: '{colors.text}', radius: '{rounded.md}', minHeight: '{spacing.target}' }
   button-danger: { background: '{colors.hover}', color: '{colors.danger}', radius: '{rounded.md}', minHeight: '{spacing.target}' }
   field: { background: '{colors.surface}', border: '{colors.control}', radius: '{rounded.md}', minHeight: '{spacing.target}' }
-  panel: { background: '{colors.surface}', radius: '{rounded.lg}' }
+  panel: { background: '{colors.surface}', radius: '{rounded.md}' }
   line: { stroke: '{colors.line}', width: '2px' }
   empty-card: { border: '{colors.control}' }
   focus-ring: { color: '{colors.focus}', width: '3px', offset: '2px' }
@@ -88,7 +90,7 @@ components:
 
 ## Typography
 
-Системний шрифт скрізь. Alegreya — лише від 20 px: назва дерева, заголовок першого екрана, ім'я в панелі. Дрібні засічки на темному губляться. Розміри в `rem`. Найменший текст — `{typography.small.fontSize}`. Дерево відкривається у 100 %, бо зменшений текст важко читати; умістити все — окрема кнопка. Дати набираються цифрами однакової ширини. Поля на телефоні не менші за 16 px, інакше iPhone збільшує сторінку.
+Системний шрифт скрізь. Alegreya — лише від 20 px: назва дерева, заголовок першого екрана, ім'я в панелі. Дрібні засічки на темному губляться. Розміри в `rem`. Поза деревом розмірів три: `{typography.small.fontSize}` для підписів і пояснень, `1rem`, `{typography.heading.fontSize}` для заголовків; назва дерева на початку більша. У дереві дрібний текст — `{typography.card-small.fontSize}`. Дерево відкривається у 100 %, бо зменшений текст важко читати; умістити все — окрема кнопка. Дати набираються цифрами однакової ширини. Поля на телефоні не менші за 16 px, інакше iPhone збільшує сторінку.
 
 ## Layout & Spacing
 
@@ -106,7 +108,7 @@ components:
 
 ## Shapes
 
-`{rounded.md}` для кнопок і полів, `{rounded.lg}` для карток, панелі й діалогу, `{rounded.full}` для кнопок «ще N» на лініях.
+`{rounded.md}` скрізь: кнопки, поля, картки, панель, діалог. `{rounded.full}` для кнопок «ще N» на лініях і чисел-позначок. Висота всього, що натискають чи заповнюють, — `{spacing.target}`.
 
 ## Components
 
@@ -114,8 +116,21 @@ components:
 - **Панель** (збоку або знизу): докладно про вибрану людину.
 - **Лінія зв'язку:** суцільна; пунктир, якщо сам зв'язок не доведено; товща й `{colors.accent}` на шляху до вибраної людини.
 - **Порожня картка:** пунктир і «+ Батько». Те саме місце, де з'явиться людина. На сходинках — один рядок «+ Батьки».
-- **Кнопка:** одна головна на екран чи діалог.
 - **Матеріал:** мініатюра, тип і рік, про що запис, чи звірено.
+
+### Набір компонентів
+
+Живе у `app/src/ui/parts.tsx`. Екран сам не малює ні кнопки, ні поля, ні вікна (AD-20). Бракує вигляду — додаємо його в набір, одразу для всіх.
+
+| Компонент | Коли |
+|---|---|
+| `Button` | main — одна головна дія на екран; soft — решта; danger — видалення; text — дія в рядку тексту |
+| `IconButton`, `Tool` | Звичне самим значком; значок зі словом на смугах угорі, з числом нового |
+| `TextField`, `TextArea`, `Select`, `SearchField` | Підпис згори, пояснення знизу, значок у полі, кнопка поруч. У рядку `Select` без рамки |
+| `Choice`, `Switch` | Кілька коротких відповідей однією смугою; довгі стають одна під одною |
+| `Rows`, `Row` | Будь-який список: люди, рідні, знайдене, дії меню, налаштування |
+| `Confirm` | «Точно?» на тому самому місці: питання з наслідком, «Скасувати» й назва дії |
+| `Window`, `More`, `Note`, `Hint`, `Alert` | Вікно із заголовком, хрестиком і кнопками внизу; згорнуте «не для всіх»; прохання; пояснення; застереження |
 
 ## Do's and Don'ts
 

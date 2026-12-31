@@ -8,7 +8,7 @@ import { MemoryRepository } from '../data/repository';
 import { BadTree, readTree } from '../data/schema';
 import { store, useStore } from '../data/store';
 import { stock, t } from '../i18n';
-import { Icon } from './kit';
+import { Actions, Alert, Button, FilePick, Hint, IconButton, TextField } from './parts';
 import { go, openLayer, swap } from './route';
 
 // ---------- хто ввійшов ----------
@@ -39,7 +39,7 @@ export function Enter({ guest = false, title, children }: { guest?: boolean; tit
   const { busy, err, setErr, run } = useBusy();
   const [google, setGoogle] = useState(true), [see, setSee] = useState(false);
   useEffect(() => { void hasGoogle().then(setGoogle); if (back?.failed) { back.failed = false; setErr(t.cloud.noGoogle); } }, []);
-  const f = (k: keyof typeof v) => ({ value: v[k], onChange: (e: { target: { value: string } }) => { setErr(''); setV({ ...v, [k]: e.target.value }); } });
+  const f = (k: keyof typeof v) => ({ value: v[k], onChange: (x: string) => { setErr(''); setV({ ...v, [k]: x }); } });
   const byGoogle = async () => {
     if (!inApp(navigator.userAgent, (navigator as { standalone?: boolean }).standalone)) return run(viaGoogle);
     setErr(t.cloud.inApp(await copy(location.href)));
@@ -51,22 +51,23 @@ export function Enter({ guest = false, title, children }: { guest?: boolean; tit
     setSee(false); // браузер пропонує зберегти пароль лише зі схованого поля
     void run(() => (up ? signUp(nameCase(v.name.trim()), email, v.password) : signIn(email, v.password)));
   };
-  const goo = google && <button type="button" className="btn goo" aria-disabled={busy} onClick={() => void byGoogle()}><G />{t.cloud.google}</button>;
+  const goo = google && <Button icon={<G />} busy={busy} onClick={() => void byGoogle()}>{t.cloud.google}</Button>;
   return (
     <form className="enter" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      {title && <p className="lead">{title}</p>}
-      {guest && goo && <><div className="big">{goo}</div><p className="mu or">{t.cloud.or}</p></>}
-      {up && <label className="f">{t.cloud.name}<input type="text" autoComplete="name" autoCapitalize="words" {...f('name')} onBlur={() => { const name = nameCase(v.name); if (name !== v.name) setV({ ...v, name }); }} /></label>}
-      <label className="f">{t.cloud.email}<input type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} {...f('email')} /></label>
-      <div className="pw"><label className="f">{t.cloud.password}<input type={see ? 'text' : 'password'} autoComplete={up ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} {...f('password')} /></label>
-        <button type="button" className="ic" aria-label={see ? t.cloud.hide : t.cloud.show} title={see ? t.cloud.hide : t.cloud.show} onMouseDown={(e) => e.preventDefault()} onClick={() => setSee(!see)}><Icon name={see ? 'shut' : 'eye'} /></button></div>
-      {err && <p className="warn" role="alert">{err}</p>}
-      <div className="big"><button className="btn pri" aria-disabled={busy}>{busy ? t.loading : up ? t.cloud.create : t.cloud.enter}</button>{!guest && goo}</div>
-      <div className="lnks"><button type="button" className="lnk" onClick={() => { setErr(''); setUp(!up); }}>{up ? t.cloud.have : t.cloud.none}</button>{children}</div>
+      {title && <p>{title}</p>}
+      {guest && goo && <><Actions col>{goo}</Actions><Hint className="or">{t.cloud.or}</Hint></>}
+      {up && <TextField label={t.cloud.name} autoComplete="name" autoCapitalize="words" {...f('name')} onBlur={() => { const name = nameCase(v.name); if (name !== v.name) setV({ ...v, name }); }} />}
+      <TextField label={t.cloud.email} type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} {...f('email')} />
+      <TextField label={t.cloud.password} type={see ? 'text' : 'password'} autoComplete={up ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} {...f('password')}
+        inside={<IconButton icon={see ? 'shut' : 'eye'} label={see ? t.cloud.hide : t.cloud.show} onMouseDown={(e) => e.preventDefault()} onClick={() => setSee(!see)} />} />
+      {err && <Alert>{err}</Alert>}
+      <Actions col><Button kind="main" type="submit" busy={busy}>{busy ? t.loading : up ? t.cloud.create : t.cloud.enter}</Button>{!guest && goo}</Actions>
+      <div className="lnks"><Button kind="text" onClick={() => { setErr(''); setUp(!up); }}>{up ? t.cloud.have : t.cloud.none}</Button>{children}</div>
     </form>
   );
 }
 // ---------- мої дерева ----------
+export const TREE_FILE = '.json,.txt,application/json,text/plain';
 const openTree = (id: string) => go({ slot: id, view: 'tree' });
 /** Кладе дерево на сервер і відкриває його звідти. */
 export async function publish(tree: Tree, fileOf: (k: string) => Promise<Blob | undefined> = async () => undefined) { const id = await createTree(tree, fileOf); swap({ slot: id, view: 'tree', d: undefined, p: undefined, m: undefined }); }
@@ -81,30 +82,33 @@ async function moveOwn() {
   await store.repo.remove('own');
   store.forgetOwn();
 }
-export function MoveButton({ className = 'btn' }: { className?: string }) {
+/** Перенести дерево з браузера на сервер. draw — як це виглядає там, де стоїть. */
+export function Move({ draw, onError }: { draw: (p: { busy: boolean; onClick: () => void; children: string }) => ReactNode; onError: (m: string) => void }) {
   const { busy, err, run } = useBusy();
-  return <><button className={className} aria-disabled={busy} onClick={() => void run(moveOwn)}>{busy ? t.cloud.moving : t.cloud.move}</button>{err && <p className="warn" role="alert">{err}</p>}</>;
+  useEffect(() => onError(err), [err]);
+  return draw({ busy, onClick: () => void run(moveOwn), children: busy ? t.cloud.moving : t.cloud.move });
 }
 export function Shelves({ who }: { who: User }) {
   const s = useStore();
   const [list, setList] = useState<Shelf[] | null>(null);
-  const { busy, err, run } = useBusy();
+  const { busy, err, setErr, run } = useBusy();
   useEffect(() => { void run(async () => setList(await myTrees())); }, [who.id]);
   const bring = async (f: File) => {
     const mem = new MemoryRepository(), tree = await readFile(await f.text(), mem);
     await publish(tree, (k) => mem.getFile(k));
   };
+  const first = list && !list.length;
   return (
     <>
-      <div className="big">
-        {list?.map((x, i) => <button key={x.id} className={`btn two${i ? '' : ' pri'}`} onClick={() => openTree(x.id)}><span>{stock(x.title) || t.start.mine}</span><small>{t.cloud.people(x.people)}</small></button>)}
-        {list && !list.length && s.own && <MoveButton className="btn pri" />}
-        <button className={`btn${list && !list.length && !s.own ? ' pri' : ''}`} onClick={() => openLayer({ d: 'start' })}>{t.cloud.newTree}</button>
-        <label className="btn file" aria-disabled={busy}>{busy && list ? t.cloud.moving : t.start.file}<input type="file" disabled={busy} accept=".json,.txt,application/json,text/plain" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(() => bring(f), (x) => (x instanceof BadTree ? (x.reason === 'newer' ? t.menu.newerFile : t.cloud.badFile) : said(x))); }} /></label>
-        {!!list?.length && s.own && <MoveButton />}
-      </div>
-      {err && <p className="warn" role="alert">{err}</p>}
-      <p className="mu">{who.name} · <button className="lnk" onClick={() => void signOut()}>{t.cloud.leave}</button></p>
+      <Actions col>
+        {list?.map((x, i) => <Button key={x.id} kind={i ? 'soft' : 'main'} value={t.cloud.people(x.people)} onClick={() => openTree(x.id)}>{stock(x.title) || t.start.mine}</Button>)}
+        {first && s.own && <Move onError={setErr} draw={(p) => <Button kind="main" {...p} />} />}
+        <Button kind={first && !s.own ? 'main' : 'soft'} onClick={() => openLayer({ d: 'start' })}>{t.cloud.newTree}</Button>
+        <FilePick label={busy && list ? t.cloud.moving : t.start.file} busy={busy} accept={TREE_FILE} onPick={(f) => void run(() => bring(f), (x) => (x instanceof BadTree ? (x.reason === 'newer' ? t.menu.newerFile : t.cloud.badFile) : said(x)))} />
+        {!!list?.length && s.own && <Move onError={setErr} draw={(p) => <Button {...p} />} />}
+      </Actions>
+      {err && <Alert>{err}</Alert>}
+      <Hint>{who.name} · <Button kind="text" onClick={() => void signOut()}>{t.cloud.leave}</Button></Hint>
     </>
   );
 }

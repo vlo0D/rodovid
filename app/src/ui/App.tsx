@@ -13,12 +13,13 @@ import { cloud, deleteTree, hasCloud, removeMember } from '../data/cloud';
 import { lockOf, open as unlock } from '../data/share';
 import { store, useStore, type Open } from '../data/store';
 import { act, actText, lang, LANGS, look, setLang, setLook, stock, t, usePrefs, type Lang, type Look } from '../i18n';
-import { Enter, MoveButton, publish, Shelves, useUser } from './Account';
+import { Enter, Move, publish, Shelves, TREE_FILE, useUser } from './Account';
 import { Finds } from './Finds';
 import { FileForm, Materials, Viewer } from './Materials';
 import { Panel } from './Panel';
-import { Choice, DateField, drafts, justAdded, PersonForm } from './PersonForm';
-import { Dialog, FullName, given, Icon, lifeYears, named, refocus, Shared, short, useAct, useCtx, useFace, useKin, useWide, saveAs, useNameCase } from './kit';
+import { DateField, drafts, justAdded, PersonForm } from './PersonForm';
+import { FullName, given, lifeYears, named, Shared, short, useAct, useCtx, useFace, useKin, useWide, saveAs, useNameCase } from './kit';
+import { Actions, Alert, Badge, Button, Choice, Confirm, FilePick, Hint, IconButton, refocus, Row, RowFile, Rows, SearchField, Switch, TextField, Tool, Window } from './parts';
 import { useNewer } from './newer';
 import { closeLayer, closePanel, go, openLayer, openPerson, swap, useRoute, type ViewName } from './route';
 import { Family } from './Family';
@@ -77,7 +78,7 @@ export function App() {
 async function openSlotQuiet(slot: Slot) { if (!(await store.open(slot, slot === 'example' ? make : undefined))) go({ view: 'tree' }); }
 
 // ---------- початок ----------
-const Langs = () => <div className="langs" role="group" aria-label={t.menu.lang}>{(Object.keys(LANGS) as Lang[]).map((l) => <button key={l} lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{LANGS[l]}</button>)}</div>;
+const Langs = () => <Switch className="langs" label={t.menu.lang} value={lang} options={(Object.keys(LANGS) as Lang[]).map((l) => [l, LANGS[l], l])} onChange={setLang} />;
 /** Вхід на сторінку для родини. */
 function Gate() {
   const [v, setV] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
@@ -97,9 +98,9 @@ function Gate() {
       <form noValidate onSubmit={(e) => { e.preventDefault(); void enter(); }}>
         <p className="brand">{t.app}</p>
         <h1>{t.start.title}</h1>
-        <label className="f">{t.gate.password}<input type="text" value={v} autoFocus autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} aria-invalid={!!err} onChange={(e) => { setErr(''); setV(e.target.value); }} /></label>
-        <div className="big"><button className="btn pri" aria-disabled={busy}>{busy ? t.loading : t.gate.enter}</button></div>
-        {err && <p className="warn" role="alert">{err}</p>}
+        <TextField label={t.gate.password} value={v} autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={!!err} onChange={(x) => { setErr(''); setV(x); }} />
+        <Actions col><Button kind="main" type="submit" busy={busy}>{busy ? t.loading : t.gate.enter}</Button></Actions>
+        {err && <Alert>{err}</Alert>}
       </form>
     </main>
   );
@@ -107,26 +108,26 @@ function Gate() {
 function Start() {
   const s = useStore(), r = useRoute(), who = useUser();
   const [err, setErr] = useState('');
-  const file = <FileButton label={t.start.file} className="lnk" onError={setErr} />;
+  const file = <OpenFile onError={setErr} draw={(pick) => <FilePick kind="text" label={t.start.file} accept={TREE_FILE} onPick={pick} />} />;
   return (
     <main className="start">
       <Langs />
       <div>
         <p className="brand">{t.app}</p>
         <h1>{t.start.title}</h1>
-        {who === undefined ? <p className="mu">{t.loading}</p> : who ? <Shelves who={who} /> : hasCloud
+        {who === undefined ? <Hint>{t.loading}</Hint> : who ? <Shelves who={who} /> : hasCloud
           // Лише вхід: дерево тут спільне. Те, що вже лежить у браузері, лишається під рукою
-          ? <Enter>{s.own && <button type="button" className="lnk" onClick={() => void openSlot('own')}>{t.start.cont}</button>}{s.unreadable && s.unreadable !== 'closed' && file}</Enter>
+          ? <Enter>{s.own && <Button kind="text" onClick={() => void openSlot('own')}>{t.start.cont}</Button>}{s.unreadable && s.unreadable !== 'closed' && file}</Enter>
           : <>
-            <div className="big">
-              {s.own ? <button className="btn pri" onClick={() => void openSlot('own')}>{t.start.cont}</button> : <button className="btn pri" onClick={() => openLayer({ d: 'start' })}>{t.start.own}</button>}
-              <button className="btn" onClick={() => void openSlot('example')}>{t.start.example}</button>
-            </div>
+            <Actions col>
+              <Button kind="main" onClick={() => (s.own ? void openSlot('own') : openLayer({ d: 'start' }))}>{s.own ? t.start.cont : t.start.own}</Button>
+              <Button onClick={() => void openSlot('example')}>{t.start.example}</Button>
+            </Actions>
             {file}
           </>}
-        {(err || s.unreadable) && <p className="warn" role="alert">{err || (s.unreadable === 'closed' ? t.cloud.closed : t.start.unreadable[s.unreadable!])}</p>}
-        {!s.durable && <p className="warn">{t.bar.memory}</p>}
-        {!hasCloud && <p className="mu">{t.start.trial}</p>}
+        {(err || s.unreadable) && <Alert>{err || (s.unreadable === 'closed' ? t.cloud.closed : t.start.unreadable[s.unreadable!])}</Alert>}
+        {!s.durable && <Alert quiet>{t.bar.memory}</Alert>}
+        {!hasCloud && <Hint>{t.start.trial}</Hint>}
       </div>
       {r.d === 'start' && <StartForm />}
     </main>
@@ -146,29 +147,24 @@ function StartForm() {
     await store.replace('own', tree);
     swap({ slot: 'own', view: 'tree', d: undefined });
   };
-  const f = (k: 'given' | 'patronymic' | 'surname') => ({ value: v[k], onChange: (e: { target: { value: string } }) => { names.typed(); setErr(''); setV({ ...v, [k]: e.target.value }); }, onBlur: () => names.left(v[k], (s) => setV({ ...v, [k]: s })), type: 'text', autoCapitalize: 'words', autoComplete: 'off' });
+  const f = (k: 'given' | 'patronymic' | 'surname') => ({ label: t.form[k], value: v[k], onChange: (x: string) => { names.typed(); setErr(''); setV({ ...v, [k]: x }); }, onBlur: () => names.left(v[k], (s) => setV({ ...v, [k]: s })), autoCapitalize: 'words' });
   return (
-    <Dialog label={t.start.who} onClose={closeLayer}>
-      <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); void go1(); }}>
-        <header><h2>{t.start.who}</h2><button type="button" className="ic" aria-label={t.form.close} onClick={closeLayer}>×</button></header>
-        <div className="fb">
-          <label className="f">{t.form.given}<input data-first {...f('given')} aria-invalid={!!err} /></label><label className="f">{t.form.patronymic}<input {...f('patronymic')} /></label>
-          <label className="f">{t.form.surname}<input {...f('surname')} /></label><DateField label={t.form.birth} value={v.birth} onChange={(birth) => setV({ ...v, birth })} exact />
-          <Choice label={t.form.sex} value={v.sex} options={(['f', 'm', 'u'] as const).map((s) => [s, t.form.sexes.default[s]])} onChange={(sex) => setV({ ...v, sex })} />
-        </div>
-        <footer><div className="msgs" role="status">{err && <p className="warn">{err}</p>}</div><div className="acts end"><button className="btn pri">{t.start.go}</button></div></footer>
-      </form>
-    </Dialog>
+    <Window title={t.start.who} onClose={closeLayer} onSubmit={() => void go1()} messages={err && <Alert quiet>{err}</Alert>} actions={<Button kind="main" type="submit">{t.start.go}</Button>}>
+      <TextField data-first {...f('given')} aria-invalid={!!err} />
+      <TextField {...f('patronymic')} />
+      <TextField {...f('surname')} />
+      <DateField label={t.form.birth} value={v.birth} onChange={(birth) => setV({ ...v, birth })} exact />
+      <Choice label={t.form.sex} value={v.sex} options={(['f', 'm', 'u'] as const).map((s) => [s, t.form.sexes.default[s]])} onChange={(sex) => setV({ ...v, sex })} />
+    </Window>
   );
 }
 /** Відкриває дерево з файла. Своє, яке вже є, замінює лише після згоди. */
-function FileButton({ label, className, onError }: { label: string; className: string; onError: (m: string) => void }) {
+function OpenFile({ draw, onError }: { draw: (pick: (f: File) => void) => ReactNode; onError: (m: string) => void }) {
   const s = useStore();
   const [next, setNext] = useState<{ text: string; tree: Tree } | null>(null);
   const put = async (text: string) => { const tree = await readFile(text, store.repo); await store.replace('own', tree); swap({ slot: 'own', view: 'tree', d: undefined, p: undefined, m: undefined }); };
   const fail = (e: unknown) => onError(e instanceof BadTree && e.reason === 'newer' ? t.menu.newerFile : t.menu.badFile);
-  const pick = async (f?: File) => {
-    if (!f) return;
+  const pick = async (f: File) => {
     onError('');
     try {
       const text = await f.text();
@@ -177,13 +173,11 @@ function FileButton({ label, className, onError }: { label: string; className: s
   };
   return (
     <>
-      <label className={`${className} file`}>{label}<input type="file" accept=".json,.txt,application/json,text/plain" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      {draw((f) => void pick(f))}
       {next && (
-        <Dialog label={t.menu.swap} onClose={() => setNext(null)}>
-          <div className="form"><header><h2>{t.menu.swap}</h2></header>
-            <div className="fb"><p className="wide">{t.menu.swapWhat(stock(s.own?.title) || t.start.mine, s.own?.people ?? 0, stock(next.tree.title), Object.keys(next.tree.persons).length)}</p></div>
-            <footer><div className="acts end"><button className="btn" data-first onClick={() => setNext(null)}>{t.menu.swapNo}</button><button className="btn bad" onClick={() => { setNext(null); void put(next.text).catch(fail); }}>{t.menu.swapYes}</button></div></footer></div>
-        </Dialog>
+        <Window title={t.menu.swap} onClose={() => setNext(null)} asks actions={<><Button data-first onClick={() => setNext(null)}>{t.menu.swapNo}</Button><Button kind="danger" onClick={() => { setNext(null); void put(next.text).catch(fail); }}>{t.menu.swapYes}</Button></>}>
+          <p>{t.menu.swapWhat(stock(s.own?.title) || t.start.mine, s.own?.people ?? 0, stock(next.tree.title), Object.keys(next.tree.persons).length)}</p>
+        </Window>
       )}
     </>
   );
@@ -252,20 +246,20 @@ function Shell({ toast, setToast, person, wide }: { toast: { m: string; undo: bo
   const toMe = () => { if (r.view !== 'tree' || r.c) go({ slot: o.slot, view: 'tree' }); if (r.c) return; ui.reveal(o, o.tree.me); };
   return (
     <div className="app">
-      {s.failed && <div className="ban bad" role="alert"><span>{t.bar.failed}</span><button className="lnk" onClick={() => store.persist()}>{t.bar.retry}</button><button className="lnk" onClick={() => void save()}>{t.bar.file}</button></div>}
-      {!s.durable && !s.failed && o.slot === 'own' && <div className="ban"><span>{t.bar.memory}</span><button className="lnk" onClick={() => void save()}>{t.bar.file}</button></div>}
-      {LOCK && o.undo.length > 0 && <div className="ban"><span>{t.gate.mine}</span><button className="lnk" onClick={() => void save()}>{t.gate.send}</button></div>}
+      {s.failed && <div className="ban bad" role="alert"><span>{t.bar.failed}</span><Button kind="text" onClick={() => store.persist()}>{t.bar.retry}</Button><Button kind="text" onClick={() => void save()}>{t.bar.file}</Button></div>}
+      {!s.durable && !s.failed && o.slot === 'own' && <div className="ban"><span>{t.bar.memory}</span><Button kind="text" onClick={() => void save()}>{t.bar.file}</Button></div>}
+      {LOCK && o.undo.length > 0 && <div className="ban"><span>{t.gate.mine}</span><Button kind="text" onClick={() => void save()}>{t.gate.send}</Button></div>}
       <header className="hd">
         <button className="brand" onClick={LOCK ? toMe : () => go({ view: 'tree' })} title={LOCK ? t.tree.me : t.nav.home}>{stock(o.tree.title) || t.app}</button>
-        {o.slot === 'example' && <div className="ex"><span>{t.bar.example}</span><button className="lnk" onClick={() => (s.own ? void openSlot('own') : go({ view: 'tree', d: 'start' }))}>{s.own ? t.start.cont : t.bar.own}</button></div>}
-        <nav aria-label={t.nav.label}>{nav.map(([k, l, n]) => <button key={k} aria-current={r.view === k ? 'page' : undefined} onClick={() => go({ slot: o.slot, view: k, c: r.c })}>{l}{n > 0 && <small className={k === 'finds' ? 'hot' : ''}>{n}</small>}</button>)}</nav>
+        {o.slot === 'example' && <div className="ex"><span>{t.bar.example}</span><Button kind="text" onClick={() => (s.own ? void openSlot('own') : go({ view: 'tree', d: 'start' }))}>{s.own ? t.start.cont : t.bar.own}</Button></div>}
+        <nav aria-label={t.nav.label}>{nav.map(([k, l, n]) => <button key={k} aria-current={r.view === k ? 'page' : undefined} onClick={() => go({ slot: o.slot, view: k, c: r.c })}>{l}{n > 0 && (k === 'finds' ? <Badge>{n}</Badge> : <small>{n}</small>)}</button>)}</nav>
         {r.view !== 'materials' && <Search onPick={(id) => { openPerson(id, 'tree'); ui.reveal(o, id); }} />}
         {(wide || o.undo.length > 0 || o.redo.length > 0) && <div className="hist" role="group" aria-label={t.tree.history}>
           <Step icon="undo" label={t.tree.undo} what={o.undo.at(-1)?.label} onClick={undo} />
           <Step icon="redo" label={t.tree.redo} what={o.redo.at(-1)?.label} onClick={redo} />
         </div>}
-        {o.can.host && <button className="ic share" aria-label={s.asks?.n ? `${t.cloud.share}, ${t.cloud.asking(s.asks.n)}` : t.cloud.share} title={t.cloud.share} onClick={() => openLayer({ d: 'share' })}><Icon name="share" /><span>{t.cloud.share}</span>{!!s.asks?.n && <small className="hot">{s.asks.n}</small>}</button>}
-        <button className="ic menu" aria-label={t.menu.open} title={t.menu.open} onClick={() => openLayer({ d: 'menu' })}><Icon name="more" /></button>
+        {o.can.host && <Tool className="share" icon="share" badge={s.asks?.n} aria-label={s.asks?.n ? `${t.cloud.share}, ${t.cloud.asking(s.asks.n)}` : t.cloud.share} title={t.cloud.share} onClick={() => openLayer({ d: 'share' })}>{t.cloud.share}</Tool>}
+        <IconButton icon="more" label={t.menu.open} onClick={() => openLayer({ d: 'menu' })} />
       </header>
       <div className="body">
         <main>
@@ -289,14 +283,14 @@ function Shell({ toast, setToast, person, wide }: { toast: { m: string; undo: bo
       {a === 'name' && canName(o) && <Rename />}
       {a === 'share' && !isLocal(o.slot) && <ShareDialog />}
       {r.m && <Viewer id={r.m} />}
-      <div className="toast" role="status">{toast && <div key={toast.n}><span>{toast.m}</span>{toast.undo && o.undo.length > 0 && <button onClick={() => { setToast(null); undo(); }}>{t.tree.undo}</button>}<button className="ic" aria-label={t.form.close} onClick={() => setToast(null)}>×</button></div>}</div>
+      <div className="toast" role="status">{toast && <div key={toast.n}><span>{toast.m}</span>{toast.undo && o.undo.length > 0 && <Button kind="text" onClick={() => { setToast(null); undo(); }}>{t.tree.undo}</Button>}<IconButton icon="close" label={t.form.close} onClick={() => setToast(null)} /></div>}</div>
     </div>
   );
 }
 
 /** Стрілка назад чи вперед. На широкому екрані завжди на місці, до першої зміни бліді; на телефоні з'являються парою. Підказка каже, що саме зміниться. */
 function Step({ icon, label, what, onClick }: { icon: 'undo' | 'redo'; label: string; what?: string; onClick: () => void }) {
-  return <button className="ic" aria-label={label} title={what ? `${label}: ${actText(what)}` : label} aria-disabled={!what} onClick={what ? onClick : undefined}><Icon name={icon} /></button>;
+  return <IconButton icon={icon} label={label} title={what ? `${label}: ${actText(what)}` : label} aria-disabled={!what} onClick={what ? onClick : undefined} />;
 }
 function Search({ onPick }: { onPick: (id: Id) => void }) {
   const { o } = useCtx(), words = useKin();
@@ -308,14 +302,14 @@ function Search({ onPick }: { onPick: (id: Id) => void }) {
   const pick = (id: Id) => { setQ(''); onPick(id); };
   return (
     <div className="search" ref={box} onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); } else if (e.key === 'ArrowDown') move(e, 1); else if (e.key === 'ArrowUp') move(e, -1); }} onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as globalThis.Node)) setTimeout(() => setQ(''), 150); }}>
-      <input type="search" value={q} placeholder={t.search.label} aria-label={t.search.label} autoComplete="off" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) pick(hits[0]); }} />
-      {q.trim() && <div className="res">{hits.length ? <ul>{hits.map((id) => <li key={id}><Hit id={id} onPick={pick} /></li>)}</ul> : <p role="status">{t.search.none}</p>}</div>}
+      <SearchField label={t.search.label} value={q} onChange={setQ} onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) pick(hits[0]); }} />
+      {q.trim() && <div className="res">{hits.length ? <Rows>{hits.map((id) => <Hit key={id} id={id} onPick={pick} />)}</Rows> : <p role="status">{t.search.none}</p>}</div>}
     </div>
   );
 }
 function Hit({ id, onPick }: { id: Id; onPick: (id: Id) => void }) {
   const f = useFace(id), words = useKin();
-  return <button onClick={() => onPick(id)}><FullName f={f} /><small>{[lifeYears(f), words(id)].filter(Boolean).join(' · ')}</small></button>;
+  return <Row title={<FullName f={f} />} sub={[lifeYears(f), words(id)].filter(Boolean).join(' · ')} onClick={() => onPick(id)} />;
 }
 
 function Remove({ id }: { id: Id }) {
@@ -330,11 +324,9 @@ function Remove({ id }: { id: Id }) {
     const host = o.at.place.get(id)?.host, anchor = host === id && !im.keeps ? o.at.path.get(id)?.at(-2) : host;
     closeLayer(); commit(removePerson(o.tree, id, act('removed', n)), anchor); };
   return (
-    <Dialog label={t.remove.title(n)} onClose={closeLayer}>
-      <div className="form"><header><h2>{t.remove.title(n)}</h2></header>
-        <div className="fb"><div className="wide">{im.keeps && <p>{t.remove.keeps}</p>}{list.length ? <><p>{im.keeps ? t.remove.gone : t.remove.with}</p><ul className="dots">{list.map((x) => <li key={x}>{x}</li>)}</ul></> : !im.keeps && <p>{t.remove.nothing}</p>}<p className="mu">{t.remove.undo}</p></div></div>
-        <footer><div className="acts end"><button className="btn" data-first onClick={closeLayer}>{t.remove.no}</button><button className="btn bad" onClick={yes}>{t.remove.yes}</button></div></footer></div>
-    </Dialog>
+    <Window title={t.remove.title(n)} onClose={closeLayer} asks actions={<><Button data-first onClick={closeLayer}>{t.remove.no}</Button><Button kind="danger" onClick={yes}>{t.remove.yes}</Button></>}>
+      <div>{im.keeps && <p>{t.remove.keeps}</p>}{list.length ? <><p>{im.keeps ? t.remove.gone : t.remove.with}</p><ul className="dots">{list.map((x) => <li key={x}>{x}</li>)}</ul></> : !im.keeps && <p>{t.remove.nothing}</p>}<Hint>{t.remove.undo}</Hint></div>
+    </Window>
   );
 }
 
@@ -350,13 +342,9 @@ function Rename() {
   const { o } = useCtx();
   const [v, setV] = useState(stock(o.tree.title));
   return (
-    <Dialog label={t.menu.rename} onClose={closeLayer}>
-      <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); closeLayer(); store.rename(v.trim().replace(/\s+/g, ' ') || t.start.mine); }}>
-        <header><h2>{t.menu.rename}</h2><button type="button" className="ic" aria-label={t.form.close} onClick={closeLayer}>×</button></header>
-        <div className="fb"><input className="wide" data-first type="text" aria-label={t.menu.rename} placeholder={t.start.mine} autoComplete="off" maxLength={60} value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => e.target.select()} /></div>
-        <footer><div className="acts end"><button className="btn pri">{t.form.save}</button></div></footer>
-      </form>
-    </Dialog>
+    <Window title={t.menu.rename} onClose={closeLayer} onSubmit={() => { closeLayer(); store.rename(v.trim().replace(/\s+/g, ' ') || t.start.mine); }} actions={<Button kind="main" type="submit">{t.form.save}</Button>}>
+      <TextField wide data-first label={t.menu.newName} placeholder={t.start.mine} maxLength={60} value={v} onChange={setV} onFocus={(e) => e.target.select()} />
+    </Window>
   );
 }
 
@@ -366,20 +354,16 @@ function Me() {
   const [q, setQ] = useState('');
   const hits = q.trim() ? search(o.ix, q, 10) : readers(o.ix, o.kin);
   return (
-    <Dialog label={t.menu.which} onClose={closeLayer}>
-      <div className="form"><header><h2>{t.menu.which}</h2><button className="ic" aria-label={t.form.close} onClick={closeLayer}>×</button></header>
-        <div className="fb"><div className="wide who1">
-          <ul>{hits.map((id) => <li key={id}><Who id={id} onPick={() => { closeLayer(); store.sitAs(id); }} /></li>)}</ul>
-          {!hits.length && <p role="status">{t.search.none}</p>}
-          <input type="search" value={q} placeholder={t.search.label} aria-label={t.search.label} autoComplete="off" onChange={(e) => setQ(e.target.value)} />
-          <p className="mu">{t.gate.absent}</p>
-        </div></div></div>
-    </Dialog>
+    <Window title={t.menu.which} onClose={closeLayer}>
+      <SearchField label={t.search.label} value={q} onChange={setQ} />
+      {hits.length ? <Rows>{hits.map((id) => <Who key={id} id={id} onPick={() => { closeLayer(); store.sitAs(id); }} />)}</Rows> : <p role="status">{t.search.none}</p>}
+      <Hint>{t.gate.absent}</Hint>
+    </Window>
   );
 }
 function Who({ id, onPick }: { id: Id; onPick: () => void }) {
   const f = useFace(id), { o } = useCtx();
-  return <button className="btn" aria-pressed={id === o.tree.me} onClick={onPick}><span><FullName f={f} /></span><small>{lifeYears(f)}</small></button>;
+  return <Row title={<FullName f={f} />} end={lifeYears(f)} aria-pressed={id === o.tree.me} onClick={onPick} />;
 }
 
 /** Лічильник часу бачить лише ведучий показу: адреса з «?host». */
@@ -398,31 +382,28 @@ function Menu({ onSave }: { onSave: () => void }) {
     try { if (owns) await deleteTree(o.slot, o.tree); else await removeMember(o.slot, who!.id); } catch { return setErr(t.cloud.errors.net); }
     closeLayer(); store.close(); go({ view: 'tree' });
   };
+  /** Остання дія меню: прибрати дерево. Прикладу не прибирають. */
+  const end = shared ? { name: owns ? t.cloud.drop : t.cloud.quit, why: owns ? t.cloud.dropSure : t.cloud.quitSure, yes: owns ? t.cloud.dropYes : t.cloud.quitYes, go: quit }
+    : own ? { name: LOCK ? t.gate.reset : t.menu.wipe, why: LOCK ? t.gate.resetSure : t.menu.wipeSure, yes: LOCK ? t.gate.reset : t.menu.wipeYes, go: wipe } : null;
   return (
-    <Dialog label={t.menu.title} onClose={closeLayer}>
-      <div className="form"><header><h2>{t.menu.title}</h2><button className="ic" aria-label={t.form.close} onClick={closeLayer}>×</button></header>
-        <div className="fb"><div className="wide">
-          <div className="acts col list">
-            {shared && !o.can.host && <button className="btn" onClick={() => openLayer({ d: 'share' })}>{t.cloud.who}</button>}
-            {own && who && <MoveButton />}
-            {(own || shared) && <button className="btn two" onClick={() => openLayer({ d: 'me' })}>{t.menu.me}<small>{named(face(o.ix, o.tree.me).name)}</small></button>}
-            {canName(o) && <button className="btn two" onClick={() => openLayer({ d: 'name' })}>{t.menu.rename}<small>{stock(o.tree.title) || t.start.mine}</small></button>}
-            {o.can.edit && <button className="btn" onClick={onSave}>{LOCK && o.undo.length ? t.gate.send : t.menu.save}</button>}
-            {!LOCK && <><button className="btn" onClick={() => go({ view: 'tree' })}>{who ? t.menu.trees : t.nav.home}</button>
-            {!shared && <FileButton label={t.menu.load} className="btn" onError={setErr} />}</>}
-          </div>
-          <Choice label={t.menu.lang} value={lang} options={(Object.keys(LANGS) as Lang[]).map((l) => [l, LANGS[l]])} onChange={setLang} />
-          <Choice label={t.menu.look} value={look} options={(['auto', 'light', 'dark'] as Look[]).map((l) => [l, t.menu.looks[l]])} onChange={setLook} />
-          {own && <p className="mu">{t.menu.where}</p>}
-          <div className="acts col list">
-            {shared && (sure ? <div className="note"><p>{owns ? t.cloud.dropSure : t.cloud.quitSure}</p><div className="acts"><button className="btn" onClick={() => setSure(false)}>{t.menu.wipeNo}</button><button className="btn bad" onClick={() => void quit()}>{owns ? t.cloud.drop : t.cloud.quit}</button></div></div> : <button className="btn bad" onClick={() => setSure(true)}>{owns ? t.cloud.drop : t.cloud.quit}</button>)}
-            {!own && !shared && <button className="btn" onClick={() => void reset()}>{t.menu.reset}</button>}
-            {own && (sure ? <div className="note"><p>{LOCK ? t.gate.resetSure : t.menu.wipeSure}</p><div className="acts"><button className="btn" onClick={() => setSure(false)}>{t.menu.wipeNo}</button><button className="btn bad" onClick={() => void wipe()}>{LOCK ? t.gate.reset : t.menu.wipeYes}</button></div></div> : <button className="btn bad" onClick={() => setSure(true)}>{LOCK ? t.gate.reset : t.menu.wipe}</button>)}
-          </div>
-          {err && <p className="warn" role="alert">{err}</p>}
-          {own && HOST && <p className="mu">{fifth ? t.menu.five(t.menu.time(Math.floor(sec / 60), sec % 60)) : t.menu.notFive(adds.length)}</p>}
-        </div></div></div>
-    </Dialog>
+    <Window title={t.menu.title} onClose={closeLayer}>
+      <Rows>
+        {shared && !o.can.host && <Row title={t.cloud.who} onClick={() => openLayer({ d: 'share' })} />}
+        {own && who && <Move onError={setErr} draw={({ busy, children, onClick }) => <Row title={children} aria-disabled={busy} onClick={onClick} />} />}
+        {(own || shared) && <Row title={t.menu.me} end={named(face(o.ix, o.tree.me).name)} onClick={() => openLayer({ d: 'me' })} />}
+        {canName(o) && <Row title={t.menu.rename} end={stock(o.tree.title) || t.start.mine} onClick={() => openLayer({ d: 'name' })} />}
+        {o.can.edit && <Row title={LOCK && o.undo.length ? t.gate.send : t.menu.save} onClick={onSave} />}
+        {!LOCK && <Row title={who ? t.menu.trees : t.nav.home} onClick={() => go({ view: 'tree' })} />}
+        {!LOCK && !shared && <OpenFile onError={setErr} draw={(pick) => <RowFile label={t.menu.load} accept={TREE_FILE} onPick={pick} />} />}
+        {!own && !shared && <Row title={t.menu.reset} onClick={() => void reset()} />}
+      </Rows>
+      <Choice label={t.menu.lang} value={lang} options={(Object.keys(LANGS) as Lang[]).map((l) => [l, LANGS[l], l])} onChange={setLang} />
+      <Choice label={t.menu.look} value={look} options={(['auto', 'light', 'dark'] as Look[]).map((l) => [l, t.menu.looks[l]])} onChange={setLook} />
+      {own && <Hint>{t.menu.where}</Hint>}
+      {end && (sure ? <Confirm text={end.why} yes={end.yes} onNo={() => setSure(false)} onYes={() => void end.go()} /> : <Rows><Row danger title={end.name} onClick={() => setSure(true)} /></Rows>)}
+      {err && <Alert>{err}</Alert>}
+      {own && HOST && <Hint>{fifth ? t.menu.five(t.menu.time(Math.floor(sec / 60), sec % 60)) : t.menu.notFive(adds.length)}</Hint>}
+    </Window>
   );
 }
 
@@ -430,5 +411,5 @@ function Menu({ onSave }: { onSave: () => void }) {
 export class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
   state = { bad: false };
   static getDerivedStateFromError() { return { bad: true }; }
-  render() { return this.state.bad ? <div className="wait"><p>{t.oops}</p><button className="btn" onClick={() => location.reload()}>{t.reload}</button></div> : this.props.children; }
+  render() { return this.state.bad ? <div className="wait"><p>{t.oops}</p><Button onClick={() => location.reload()}>{t.reload}</Button></div> : this.props.children; }
 }

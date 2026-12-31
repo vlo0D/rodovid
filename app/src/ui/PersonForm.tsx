@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addRelative, editPerson, LoopError, ParentsError, type Add, type PersonInput } from '../core/changes';
 import { around, aroundNew, check } from '../core/checks';
 import { digitsOnly, howOf, onlyHow, parseDate, precision, typeDate, understood, withHow, year, yearFrom, yearTo, type How } from '../core/dates';
@@ -6,7 +6,8 @@ import { bornAs, children, childrenOfUnion, face, homeUnion, mainClaim, mainPare
 import { nameCase, patronymicFrom, surnameFor } from '../core/text';
 import type { FuzzyDate, Id, Sex, Status } from '../core/types';
 import { act, dateText, t } from '../i18n';
-import { Dialog, Icon, life, named, short, sourceOf, useAct, useCtx, useKin, useNameCase, useWhose } from './kit';
+import { life, named, short, sourceOf, useAct, useCtx, useKin, useNameCase, useWhose } from './kit';
+import { Alert, Button, Check, Choice, Hint, IconSelect, More, Row, Rows, TextArea, TextField, Window } from './parts';
 import { closeLayer, route } from './route';
 
 interface Fields {
@@ -28,7 +29,7 @@ export const drafts = {
  * exact — людина точно знає дату (свою), список не потрібен.
  */
 export function DateField({ label, value, onChange, field, exact }: { label: string; value: string; onChange: (v: string) => void; field?: string; exact?: boolean }) {
-  const d = parseDate(value), id = useId(), input = useRef<HTMLInputElement>(null);
+  const d = parseDate(value), input = useRef<HTMLInputElement>(null);
   const [words, setWords] = useState(false), [calm, setCalm] = useState(true);
   // Поки набирають, недописана дата — не помилка: кажемо про неї, коли людина спинилася
   useEffect(() => { const x = setTimeout(() => setCalm(true), 700); return () => clearTimeout(x); }, [value]);
@@ -39,17 +40,9 @@ export function DateField({ label, value, onChange, field, exact }: { label: str
   };
   const note = d && (understood(d) ? spell(d, value.trim()) : calm && !onlyHow(value) && unread(value.trim()));
   return (
-    <div className="f"><label htmlFor={id}>{label}</label>
-      <span className="df">
-        <input id={id} ref={input} type="text" inputMode={!words && digitsOnly(value, t.form.howWords) ? 'numeric' : 'text'} value={value} placeholder={t.form.dateHint} data-field={field} autoComplete="off" aria-describedby={note ? `${id}n` : undefined}
-          onChange={(e) => { const v = e.target.value; put(e.target.selectionStart === v.length ? typeDate(value, v, t.form.howWords) : v); }} onBlur={() => { if (onlyHow(value)) onChange(''); }} />
-        {!exact && <span className="how"><Icon name="down" /><select aria-label={t.form.how} title={t.form.how} value={howOf(value)} onChange={(e) => pick(e.target.value as How | 'words')}>
-          {(['exact', 'about', 'before', 'after', 'between'] as const).map((k) => <option key={k} value={k}>{t.form.hows[k]}</option>)}
-          {matchMedia('(pointer:coarse)').matches && <option value="words">{t.form.hows.words}</option>}
-        </select></span>}
-      </span>
-      {note && <small id={`${id}n`}>{note}</small>}
-    </div>
+    <TextField ref={input} label={label} hint={note} inputMode={!words && digitsOnly(value, t.form.howWords) ? 'numeric' : 'text'} value={value} placeholder={t.form.dateHint} data-field={field}
+      onChange={(v, e) => put(e.selectionStart === v.length ? typeDate(value, v, t.form.howWords) : v)} onBlur={() => { if (onlyHow(value)) onChange(''); }}
+      inside={!exact && <IconSelect label={t.form.how} value={howOf(value)} options={([...(['exact', 'about', 'before', 'after', 'between'] as const), ...(matchMedia('(pointer:coarse)').matches ? ['words' as const] : [])]).map((k) => [k, t.form.hows[k]])} onChange={pick} />} />
   );
 }
 /** Чому не прочитали: рік двома цифрами, неможливий день чи місяць, або просто слова. */
@@ -65,15 +58,6 @@ function spell(d: FuzzyDate, typed: string): string {
   if (a === undefined || b === undefined) return a !== undefined ? t.form.after(String(a)) : t.form.before(String(b));
   return howOf(typed) === 'between' ? '' : t.form.range(String(a), String(b));
 }
-export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T | ''; options: [T, string][]; onChange: (v: T) => void }) {
-  const name = useMemo(() => `c${Math.random().toString(36).slice(2)}`, []);
-  return (
-    <fieldset className="choice"><legend>{label}</legend><div>
-      {options.map(([v, l]) => <label key={v}><input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} /><span>{l}</span></label>)}
-    </div></fieldset>
-  );
-}
-
 export function PersonForm({ kind, of, union }: { kind: Kind; of: Id; union?: Id }) {
   const { o, ui } = useCtx();
   const { commit } = useAct(), whose = useWhose(), place = useKin();
@@ -146,8 +130,8 @@ export function PersonForm({ kind, of, union }: { kind: Kind; of: Id; union?: Id
   };
   const names = useNameCase();
   const name = (k: 'surname' | 'patronymic' | 'given' | 'maiden') => ({
-    type: 'text', value: v[k], autoComplete: 'off', autoCapitalize: 'words',
-    onChange: (e: { target: { value: string } }) => { names.typed(); setErr(''); set({ [k]: e.target.value }); }, onBlur: () => names.left(v[k], (s) => set({ [k]: s }, true)),
+    value: v[k], autoCapitalize: 'words',
+    onChange: (x: string) => { names.typed(); setErr(''); set({ [k]: x }); }, onBlur: () => names.left(v[k], (s) => set({ [k]: s }, true)),
   });
 
   // Дату, якої не чіпали, не перечитуємо: у ній можуть бути точніші межі, ніж у написі
@@ -196,54 +180,49 @@ export function PersonForm({ kind, of, union }: { kind: Kind; of: Id; union?: Id
   const woman = v.sex !== 'm';
   const title = kind === 'edit' ? t.form.titles.edit : of === o.tree.me ? t.form.yours[kind] : t.form.of(t.form.titles[kind], whose(of));
   return (
-    <Dialog label={title} onClose={closeLayer}>
-      <form className="form" onSubmit={(e) => { e.preventDefault(); save(false); }} noValidate>
-        <header><h2>{title}</h2><button type="button" className="ic" aria-label={t.form.close} onClick={closeLayer}>×</button></header>
-        <div className="fb">
-          {(last || (kind !== 'edit' && of !== o.tree.me)) && <p className="mu">{last ? t.form.savedMore(last) : named(base.name)}</p>}
-          {!(kind === 'father' || kind === 'mother') && <Choice label={t.form.sex} value={v.sex} options={(['f', 'm', 'u'] as const).map((s) => [s, sexes[s]])} onChange={(sex) => set({ sex })} />}
-          {sharedOptions.length > 1 && many && <div className="wide"><Choice label={t.form.whichParents} value={v.shared} options={sharedOptions} onChange={(shared) => { set({ shared }); setMateUnion(''); }} /></div>}
-          {mates.length > 0 && <div className="wide"><Choice label={t.form.otherParent} value={mateUnion} options={[...mates.map((u): [string, string] => [u.id, named(face(ix, partnerIn(u, v.shared)!).name)]), ['', t.form.otherNew]]} onChange={setMateUnion} /></div>}
-          <label className="f">{t.form.given}<input ref={first} data-first {...name('given')} aria-invalid={!!err} aria-describedby={err ? 'form-err' : undefined} /></label>
-          <label className="f">{t.form.patronymic}<input {...name('patronymic')} /></label>
-          <label className="f">{t.form.surname}<input {...name('surname')} /></label>
-          {woman && <label className="f">{v.sex === 'f' ? t.form.maidenF : t.form.maiden}<input {...name('maiden')} /></label>}
-          <DateField label={t.form.birth} value={v.birth} onChange={(birth) => set({ birth })} field="birth" />
-          <Choice label={t.form.living} value={v.living} options={(['yes', 'no', 'unknown'] as const).map((k) => [k, t.form.livingOpts[k]])} onChange={(living) => set({ living })} />
-          {v.living !== 'yes' && <DateField label={t.form.death} value={v.death} onChange={(death) => set({ death })} field="death" />}
+    <Window title={title} onClose={closeLayer} onSubmit={() => save(false)}
+      messages={<>
+        {!ask && warns.map((w) => <Alert quiet key={w.code}>{t.warn(w)}</Alert>)}
+        {alike.length > 0 && <div ref={question} className={ask ? 'ask' : undefined} tabIndex={-1} role="group" aria-label={ask ? t.form.again(alike.length) : t.form.similar}>
+          {ask ? <p>{t.form.again(alike.length)}</p> : <Alert quiet>{t.form.similar}</Alert>}
+          <Rows>{alike.map((x) => <Row key={x} title={`${named(face(ix, x).name)}, ${life(face(ix, x))}`} sub={place(x)} end={<Button onClick={() => save(false, x)}>{t.form.itsThem[o.tree.persons[x]!.sex]}</Button>} />)}</Rows>
+        </div>}
+        {err && <Alert quiet id="form-err">{err} {err === t.form.needName && kind !== 'edit' && <Button kind="text" onClick={() => save(false, undefined, true)}>{t.form.unknown}</Button>}</Alert>}
+      </>}
+      actions={ask ? <>
+        <Button onClick={() => { setAsk(''); first.current?.focus(); }}>{t.form.back}</Button>
+        {/* Жодна відповідь не виділена: синя кнопка підштовхувала б додати двійника. Подвійний дотик до «Зберегти» не має відповісти на запитання, якого людина ще не прочитала */}
+        <Button onClick={() => { if (performance.now() - asked.current > 500) save(ask === 'more', undefined, false, true); }}>{t.form.sure}</Button>
+      </> : <>
+        {(kind === 'sibling' || kind === 'child') && <Button onClick={() => save(true)}>{t.form.saveMore}</Button>}
+        <Button kind="main" type="submit">{t.form.save}</Button>
+      </>}>
+      {(last || (kind !== 'edit' && of !== o.tree.me)) && <Hint className="wide">{last ? t.form.savedMore(last) : named(base.name)}</Hint>}
+      {!(kind === 'father' || kind === 'mother') && <Choice label={t.form.sex} value={v.sex} options={(['f', 'm', 'u'] as const).map((s) => [s, sexes[s]])} onChange={(sex) => set({ sex })} />}
+      {sharedOptions.length > 1 && many && <Choice label={t.form.whichParents} value={v.shared} options={sharedOptions} onChange={(shared) => { set({ shared }); setMateUnion(''); }} />}
+      {mates.length > 0 && <Choice label={t.form.otherParent} value={mateUnion} options={[...mates.map((u): [string, string] => [u.id, named(face(ix, partnerIn(u, v.shared)!).name)]), ['', t.form.otherNew]]} onChange={setMateUnion} />}
+      <TextField ref={first} data-first label={t.form.given} {...name('given')} aria-invalid={!!err} {...(err ? { 'aria-describedby': 'form-err' } : {})} />
+      <TextField label={t.form.patronymic} {...name('patronymic')} />
+      <TextField label={t.form.surname} {...name('surname')} />
+      {woman && <TextField label={v.sex === 'f' ? t.form.maidenF : t.form.maiden} {...name('maiden')} />}
+      <DateField label={t.form.birth} value={v.birth} onChange={(birth) => set({ birth })} field="birth" />
+      <Choice label={t.form.living} value={v.living} options={(['yes', 'no', 'unknown'] as const).map((k) => [k, t.form.livingOpts[k]])} onChange={(living) => set({ living })} />
+      {v.living !== 'yes' && <DateField label={t.form.death} value={v.death} onChange={(death) => set({ death })} field="death" />}
 
-          {kind === 'sibling' && !parents.length && <p className="mu wide">{t.form.parentsUnknown}</p>}
-          {lone && <label className="ck wide"><input type="checkbox" checked={v.adopt} onChange={(e) => set({ adopt: e.target.checked })} />{t.form.adopt(childrenOfUnion(ix, lone.id).map((c) => short(face(ix, c).name)).join(', '))}</label>}
+      {kind === 'sibling' && !parents.length && <Hint className="wide">{t.form.parentsUnknown}</Hint>}
+      {lone && <Check checked={v.adopt} onChange={(adopt) => set({ adopt })}>{t.form.adopt(childrenOfUnion(ix, lone.id).map((c) => short(face(ix, c).name)).join(', '))}</Check>}
 
-          <details className="wide" open={!!(kind === 'edit' && (v.birthPlace || v.deathPlace || v.note || v.origin))}>
-            <summary>{t.form.more}</summary>
-            <div className="fb">
-              <label className="f">{t.form.birthPlace}<input type="text" value={v.birthPlace} data-field="birthPlace" onChange={(e) => set({ birthPlace: e.target.value })} /></label>
-              {v.living !== 'yes' && <label className="f">{t.form.deathPlace}<input type="text" value={v.deathPlace} onChange={(e) => set({ deathPlace: e.target.value })} /></label>}
-              {/* Доведене документом чи знайдене в архіві однією кнопкою не міняємо: лишається саме джерело */}
-              {(v.status === 'family' || v.status === 'hypothesis') && <Choice label={t.form.origin} value={v.from} options={(['own', 'told', 'guess'] as const).map((k) => [k, t.form.from[k]])} onChange={(from) => set({ from, status: from === 'guess' ? 'hypothesis' : 'family', ...(from === 'own' ? { origin: '' } : {}) })} />}
-              {(v.from === 'told' || v.origin || (v.status !== 'family' && v.status !== 'hypothesis')) && <label className="f wide">{v.status === 'family' || v.status === 'hypothesis' ? t.form.who : t.form.origin}<input type="text" value={v.origin} onChange={(e) => set({ origin: e.target.value })} /></label>}
-              <label className="f wide">{t.form.note}<textarea rows={3} value={v.note} onChange={(e) => set({ note: e.target.value })} /></label>
-            </div>
-          </details>
+      <More title={t.form.more} open={!!(kind === 'edit' && (v.birthPlace || v.deathPlace || v.note || v.origin))}>
+        <div className="fb pair">
+          <TextField label={t.form.birthPlace} value={v.birthPlace} data-field="birthPlace" autoComplete="on" onChange={(birthPlace) => set({ birthPlace })} />
+          {v.living !== 'yes' && <TextField label={t.form.deathPlace} value={v.deathPlace} autoComplete="on" onChange={(deathPlace) => set({ deathPlace })} />}
+          {/* Доведене документом чи знайдене в архіві однією кнопкою не міняємо: лишається саме джерело */}
+          {(v.status === 'family' || v.status === 'hypothesis') && <Choice label={t.form.origin} value={v.from} options={(['own', 'told', 'guess'] as const).map((k) => [k, t.form.from[k]])} onChange={(from) => set({ from, status: from === 'guess' ? 'hypothesis' : 'family', ...(from === 'own' ? { origin: '' } : {}) })} />}
+          {(v.from === 'told' || v.origin || (v.status !== 'family' && v.status !== 'hypothesis')) && <TextField wide label={v.status === 'family' || v.status === 'hypothesis' ? t.form.who : t.form.origin} value={v.origin} onChange={(origin) => set({ origin })} />}
+          <TextArea label={t.form.note} value={v.note} onChange={(note) => set({ note })} />
         </div>
-        <footer>
-          <div role="status" className="msgs">
-            {!ask && warns.map((w) => <p key={w.code} className="warn">{t.warn(w)}</p>)}
-            {alike.length > 0 && <div ref={question} className={ask ? 'ask' : 'warn'} tabIndex={-1} role="group" aria-label={ask ? t.form.again(alike.length) : t.form.similar}><p>{ask ? t.form.again(alike.length) : t.form.similar}</p>{alike.map((x) => <p key={x} className="like"><span>{named(face(ix, x).name)}, {life(face(ix, x))}{place(x) && <small>{place(x)}</small>}</span><button type="button" className={ask ? 'btn' : 'lnk'} onClick={() => save(false, x)}>{t.form.itsThem[o.tree.persons[x]!.sex]}</button></p>)}</div>}
-            {err && <p id="form-err" className="warn">{err} {err === t.form.needName && kind !== 'edit' && <button type="button" className="lnk" onClick={() => save(false, undefined, true)}>{t.form.unknown}</button>}</p>}
-          </div>
-          {ask ? <div className="acts end">
-            <button type="button" className="btn" onClick={() => { setAsk(''); first.current?.focus(); }}>{t.form.back}</button>
-            {/* Жодна відповідь не виділена: синя кнопка підштовхувала б додати двійника. Подвійний дотик до «Зберегти» не має відповісти на запитання, якого людина ще не прочитала */}
-            <button type="button" className="btn" onClick={() => { if (performance.now() - asked.current > 500) save(ask === 'more', undefined, false, true); }}>{t.form.sure}</button>
-          </div> : <div className="acts end">
-            {(kind === 'sibling' || kind === 'child') && <button type="button" className="btn" onClick={() => save(true)}>{t.form.saveMore}</button>}
-            <button className="btn pri">{t.form.save}</button>
-          </div>}
-        </footer>
-      </form>
-    </Dialog>
+      </More>
+    </Window>
   );
 }
 /** Яке поле відкрити першим, коли людина натиснула «+ Місце народження» в панелі. */

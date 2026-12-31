@@ -7,7 +7,8 @@ import { act, dateText, t } from '../i18n';
 import { useAdded } from './added';
 import { findCount } from './Scheme';
 import { home } from './Tools';
-import { byDate, dated, FullName, hollow, Icon, isChecked, lifeYears, Linked, Mark, named, Picture, Proof, sourceOf, refocus, short, Tile, unionTitle, useAct, useCtx, useFace, useKin, when } from './kit';
+import { byDate, dated, FullName, hollow, isChecked, lifeYears, Linked, Mark, named, Picture, Proof, sourceOf, short, Tile, unionTitle, useAct, useCtx, useFace, useKin, when } from './kit';
+import { Actions, Button, Hint, IconButton, Note, refocus, Row, Rows } from './parts';
 import { wanted } from './PersonForm';
 import { back, canStepBack, closePanel, go, openLayer, openPerson, route } from './route';
 
@@ -15,11 +16,7 @@ type Tab = 'about' | 'family' | 'materials';
 
 function Rel({ id, note, onGo }: { id: Id; note?: string; onGo: (id: Id) => void }) {
   const f = useFace(id);
-  return (
-    <li><button data-p={id} onClick={() => onGo(id)}>
-      <span className="nm"><FullName f={f} />{note && <em>, {note}</em>}</span><span className="dt">{lifeYears(f)} <Mark status={f.status} /></span>
-    </button></li>
-  );
+  return <Row data-p={id} title={<><FullName f={f} />{note && <i>, {note}</i>}</>} end={<>{lifeYears(f)} <Mark status={f.status} /></>} onClick={() => onGo(id)} />;
 }
 
 /** Факт із походженням (INV-3) і рештою версій. Розповідь видно з її джерела, документ — із галочки й посилання. `told` — джерело вже названо для всієї людини. */
@@ -33,7 +30,7 @@ function Fact({ label, claims, told }: { label: string; claims: Claim[]; told?: 
     const proof = c.status === 'family' ? !from && !docs.length && !told && <span>{t.status.family}</span> : c.status === 'confirmed' && (from || docs.length) ? <Mark status="confirmed" /> : <Proof status={c.status} />;
     if (!proof && !from && !docs.length) return null;
     return <span className="src">{proof}<span>{from && <span><Linked text={from} /></span>}
-      {docs.map((x) => <button key={x.id} className="lnk" onClick={() => openLayer({ m: x.material })}>{o.tree.materials[x.material]?.title}</button>)}
+      {docs.map((x) => <Button key={x.id} kind="text" onClick={() => openLayer({ m: x.material })}>{o.tree.materials[x.material]?.title}</Button>)}
     </span></span>;
   };
   const [main, ...rest] = claims as [Claim, ...Claim[]];
@@ -43,7 +40,7 @@ function Fact({ label, claims, told }: { label: string; claims: Claim[]; told?: 
       <dd>{line(main)}{origin(main)}
         {rest.map((c) => (
           <div className="ver" key={c.id}><span>{t.panel.versions}: {line(c)}</span>{origin(c)}
-            {o.can.edit && <button className="lnk" onClick={() => commit(preferClaim(o.tree, c.id, act('main')), c.subject)}>{t.panel.makeMain}</button>}</div>
+            {o.can.edit && <Button kind="text" onClick={() => commit(preferClaim(o.tree, c.id, act('main')), c.subject)}>{t.panel.makeMain}</Button>}</div>
         ))}
       </dd>
     </>
@@ -104,15 +101,15 @@ export function Panel({ id }: { id: Id }) {
   const crumbs = place && (line.length > 3 || (place.host !== id && line.length > 1)) ? (place.host === id ? line.slice(0, -1) : line) : [];
   // Чого бракує про людину: від цього починається розмова з рідними
   const gaps = !o.can.edit || f.status === 'rejected' || empty ? [] : ([!f.birth?.date && 'birth', !f.birth?.place && 'birthPlace', f.person.living === false && !f.death?.date && 'death', !mats.length && 'doc'] as const).filter((x) => x !== false);
-  const list = (title: string, ids: { id: Id; note?: string }[]) => ids.length > 0 && <><h3>{title}</h3><ul className="rel">{ids.map((x) => <Rel key={x.id} {...x} onGo={goTo} />)}</ul></>;
+  const list = (title: string, ids: { id: Id; note?: string }[]) => ids.length > 0 && <Rows label={title}>{ids.map((x) => <Rel key={x.id} {...x} onGo={goTo} />)}</Rows>;
 
   const tabs: [Tab, string, number][] = [['about', t.panel.about, 0], ['family', t.panel.family, kinN], ['materials', t.panel.materials, mats.length]];
   const content: Record<Tab, ReactNode> = {
     about: (
       <>
-        {finds > 0 && <button className="note find" onClick={() => go({ slot: o.slot, view: 'finds' })}><b>{t.panel.find}</b><span>{t.panel.look}</span></button>}
-        {f.status === 'candidate' && o.can.edit ? <div className="note"><p><b>{t.panel.confirmPerson}</b></p><p className="mu">{t.statusWhy.candidate}.</p><div className="acts"><button className="btn" onClick={() => mark('confirmed')}>{t.panel.yes}</button><button className="btn" onClick={() => mark('rejected')}>{t.panel.no}</button></div></div>
-          : f.status !== 'family' && f.status !== 'confirmed' && !empty && <p className="mu why">{t.statusWhy[f.status]}.{f.status === 'rejected' && o.can.edit && <> <button className="lnk" onClick={() => mark('candidate')}>{t.panel.rethink}</button></>}</p>}
+        {finds > 0 && <Note><p>{t.panel.find}. <Button kind="text" onClick={() => go({ slot: o.slot, view: 'finds' })}>{t.panel.look}</Button></p></Note>}
+        {f.status === 'candidate' && o.can.edit ? <Note label={t.panel.confirmPerson}><p><b>{t.panel.confirmPerson}</b></p><Hint>{t.statusWhy.candidate}.</Hint><Actions><Button onClick={() => mark('confirmed')}>{t.panel.yes}</Button><Button onClick={() => mark('rejected')}>{t.panel.no}</Button></Actions></Note>
+          : f.status !== 'family' && f.status !== 'confirmed' && !empty && <Hint className="why">{t.statusWhy[f.status]}.{f.status === 'rejected' && o.can.edit && <> <Button kind="text" onClick={() => mark('candidate')}>{t.panel.rethink}</Button></>}</Hint>}
         {shot && <button className={`shot${shot.type === 'photo' ? '' : ' doc'}`} onClick={() => openLayer({ m: shot.id })}><span className="vh">{t.mats.types[shot.type]}: {shot.title}</span><span aria-hidden="true"><Picture m={shot} /></span></button>}
         <dl>
           {facts.map(([k, c]) => <Fact key={k} label={t.facts[k]} claims={c} told={told || !!added} />)}
@@ -120,14 +117,14 @@ export function Panel({ id }: { id: Id }) {
           {also.length > 0 && <Fact label={t.panel.also} claims={also.map((c) => ({ ...c, text: named(c.name ?? {}) }))} told={told || !!added} />}
         </dl>
         {notes.map((c) => <p key={c.id} className="para"><Linked text={c.text ?? ''} /></p>)}
-        {told && <p className="mu">{sourceOf(name)}</p>}
-        {gaps.length > 0 && <div className="chips wrap">{gaps.map((g) => <button key={g} className="gap" onClick={() => { if (g === 'doc') openLayer({ d: `file.${id}` }); else { wanted.current = g; openLayer({ d: `edit.${id}` }); } }}>+ {t.panel.gap[g]}</button>)}</div>}
-        {added && <p className="mu by">{t.panel.added(added.name, dateText(parseDate(new Date(added.at).toLocaleDateString('sv-SE'))!))}</p>}
+        {told && <Hint>{sourceOf(name)}</Hint>}
+        {gaps.length > 0 && <div className="gaps">{gaps.map((g) => <Button key={g} kind="text" onClick={() => { if (g === 'doc') openLayer({ d: `file.${id}` }); else { wanted.current = g; openLayer({ d: `edit.${id}` }); } }}>+ {t.panel.gap[g]}</Button>)}</div>}
+        {added && <Hint className="by">{t.panel.added(added.name, dateText(parseDate(new Date(added.at).toLocaleDateString('sv-SE'))!))}</Hint>}
       </>
     ),
     family: (
       <>
-        {kinN === 0 && <p className="mu">{t.family.empty}</p>}
+        {kinN === 0 && <Hint>{t.family.empty}</Hint>}
         {list(t.family.parents, parents.map((l) => ({ id: l.parent! })))}
         {list(t.family.other, others.map((l) => ({ id: l.parent! })))}
         {us.map((u) => {
@@ -140,8 +137,8 @@ export function Panel({ id }: { id: Id }) {
     ),
     materials: (
       <>
-        {mats.length ? <div className="tiles two">{mats.map((m) => <Tile key={m.id} m={m} onOpen={() => openLayer({ m: m.id })} />)}</div> : !o.can.edit && <p className="mu">{t.mats.empty}</p>}
-        {o.can.edit && <div className="acts"><button className="btn" onClick={() => openLayer({ d: `file.${id}` })}>{t.panel.addMat}</button></div>}
+        {mats.length ? <div className="tiles two">{mats.map((m) => <Tile key={m.id} m={m} onOpen={() => openLayer({ m: m.id })} />)}</div> : !o.can.edit && <Hint>{t.mats.empty}</Hint>}
+        {o.can.edit && <Actions><Button onClick={() => openLayer({ d: `file.${id}` })}>{t.panel.addMat}</Button></Actions>}
       </>
     ),
   };
@@ -150,14 +147,14 @@ export function Panel({ id }: { id: Id }) {
     <aside className="panel" aria-label={`${t.panel.label}: ${named(f.name)}`} ref={ref}>
       <div className="ph">
         <div className="top">
-          {canStepBack() && <button className="ic" aria-label={t.panel.back} title={t.panel.back} onClick={back}>‹</button>}
+          {canStepBack() && <IconButton icon="left" label={t.panel.back} onClick={back} />}
           <div className="who"><h2><FullName f={f} /></h2><p className="k">{f.status !== 'rejected' && <span>{words(id)}</span>}{!empty && f.status !== 'family' && <Proof status={f.status} />}</p>
             {crumbs.length > 0 && <nav className="way" aria-label={t.tree.path}>{crumbs.map((x, i) => <button key={x} onClick={() => goTo(x)}>{i ? short(face(ix, x).name) : t.you}</button>)}</nav>}
             {route().view === 'tree' && (id === o.root || id === o.tree.me
-              ? o.root !== o.tree.me && <button className="lnk" onClick={home}>‹ {t.tree.mine}</button>
-              : <button className="lnk" onClick={() => go({ slot: o.slot, view: 'tree', c: id, p: id })}>{t.panel.from}</button>)}
-            {route().view !== 'tree' && <button className="lnk" onClick={() => { openPerson(id, 'tree'); ui.reveal(o, id); }}>{t.tree.showHere}</button>}</div>
-          <button className="ic" aria-label={t.panel.close} title={t.panel.close} onClick={closePanel}>×</button>
+              ? o.root !== o.tree.me && <Button kind="text" onClick={home}>‹ {t.tree.mine}</Button>
+              : <Button kind="text" onClick={() => go({ slot: o.slot, view: 'tree', c: id, p: id })}>{t.panel.from}</Button>)}
+            {route().view !== 'tree' && <Button kind="text" onClick={() => { openPerson(id, 'tree'); ui.reveal(o, id); }}>{t.tree.showHere}</Button>}</div>
+          <IconButton icon="close" label={t.panel.close} onClick={closePanel} />
         </div>
         <div className="tabs" role="tablist" onKeyDown={(e) => { const i = tabs.findIndex((x) => x[0] === tab), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const n = tabs[(i + d + 3) % 3]![0]; setTab(n); ref.current?.querySelector<HTMLElement>(`#tab-${n}`)?.focus(); } }}>
           {tabs.map(([k, label, n]) => <button key={k} id={`tab-${k}`} role="tab" aria-selected={tab === k} aria-controls="tabpanel" tabIndex={tab === k ? 0 : -1} onClick={() => setTab(k)}>{label}{n > 0 && <small>{n}</small>}</button>)}
@@ -165,11 +162,11 @@ export function Panel({ id }: { id: Id }) {
       </div>
       <div className="pb" id="tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`} ref={body} tabIndex={-1}>{content[tab]}</div>
       {o.can.edit && <div className="pf">
-        {adding && <div className="adds" role="group" aria-label={t.panel.addWho}>{addOptions(o, id).map((a) => { const [kind, u] = a.key.split('.'); return <button key={a.key} className="btn" onClick={() => { setAdding(false); openLayer({ d: ['add', kind, id, u].filter(Boolean).join('.') }); }}>{a.label}</button>; })}</div>}
+        {adding && <div className="adds" role="group" aria-label={t.panel.addWho}>{addOptions(o, id).map((a) => { const [kind, u] = a.key.split('.'); return <Button key={a.key} onClick={() => { setAdding(false); openLayer({ d: ['add', kind, id, u].filter(Boolean).join('.') }); }}>{a.label}</Button>; })}</div>}
         <div className="do">
-          <button className={`btn new${adding ? '' : ' pri'}`} aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? t.panel.close : t.panel.add}</button>
-          <button className="ic" aria-label={t.panel.edit} title={t.panel.edit} onClick={() => openLayer({ d: `edit.${id}` })}><Icon name="edit" /></button>
-          {id !== o.tree.me && !(empty && removalImpact(o.tree, id).keeps) && <button className="ic del" aria-label={t.panel.remove} title={t.panel.remove} onClick={() => openLayer({ d: `remove.${id}` })}><Icon name="bin" /></button>}
+          <Button kind={adding ? 'soft' : 'main'} aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? t.panel.close : t.panel.add}</Button>
+          <IconButton icon="edit" label={t.panel.edit} onClick={() => openLayer({ d: `edit.${id}` })} />
+          {id !== o.tree.me && !(empty && removalImpact(o.tree, id).keeps) && <IconButton danger icon="bin" label={t.panel.remove} onClick={() => openLayer({ d: `remove.${id}` })} />}
         </div>
       </div>}
     </aside>

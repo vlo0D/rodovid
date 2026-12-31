@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { Id } from '../core/types';
 import { t } from '../i18n';
-import { Icon, useCtx } from './kit';
+import { useCtx } from './kit';
+import { IconButton, Strip } from './parts';
 import { useZoomGestures } from './zoom';
 
 /** Що спільне в усіх схем: рамки з місцем і розміром. */
@@ -162,9 +163,9 @@ export function Board({ lay, els, measured, start, near, middle, own, find, onKe
           <div className="layer" style={{ transform: `translate(${pad.current.x}px,${pad.current.y}px) scale(${ui.zoom})`, visibility: measured ? undefined : 'hidden' }}>{children}</div>
         </div>
       </div>
-      <div className="seg zoom" role="group" aria-label={t.tree.zoom}>
-        <button aria-label={t.tree.zoomOut} title={t.tree.zoomOut} onClick={() => zoomTo(ui.zoom / 1.2)}>−</button><button aria-label={t.tree.zoomIn} title={t.tree.zoomIn} onClick={() => zoomTo(ui.zoom * 1.2)}>+</button><button aria-label={t.tree.fit} title={t.tree.fit} onClick={fit}><Icon name="fit" /></button>
-      </div>
+      <Strip label={t.tree.zoom}>
+        <IconButton icon="minus" label={t.tree.zoomOut} onClick={() => zoomTo(ui.zoom / 1.2)} /><IconButton icon="plus" label={t.tree.zoomIn} onClick={() => zoomTo(ui.zoom * 1.2)} /><IconButton icon="fit" label={t.tree.fit} onClick={fit} />
+      </Strip>
     </div>
   );
 }

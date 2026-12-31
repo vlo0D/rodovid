@@ -156,6 +156,7 @@ test('пошта наперед: через Google впускає одразу, 
   await button(page, t.cloud.add).click();
   await expect(d.getByRole('listitem').filter({ hasText: t.cloud.notYet })).toHaveCount(2);
   await expect(field).toHaveValue('');
+  await expect(d.getByText(t.cloud.mailDone)).toBeVisible();
   await nice(page);
 
   const kin = await relative(browser);
@@ -197,8 +198,11 @@ test('відмова, вимкнене й нове посилання', async ({
   await expect(button(x.page, t.cloud.ask)).toHaveCount(0);
   await nice(x.page);
 
-  await button(page, t.cloud.linkChange).click();
-  await button(page, t.cloud.linkNew).click();
+  // Вимкнули й увімкнули: старе посилання мертве, нове інше
+  const stop = async () => { await button(page, t.cloud.linkStop).click(); await expect(d.getByRole('group', { name: t.cloud.linkSure })).toBeVisible(); await button(page, t.cloud.linkStop).click(); await expect(d.getByText(t.cloud.linkOff)).toBeVisible(); };
+  await d.getByText(t.cloud.rules, { exact: true }).click();
+  await stop();
+  await button(page, t.cloud.linkOn).click();
   await expect(d.getByLabel(t.cloud.link, { exact: true })).not.toHaveValue(url);
   const next = await d.getByLabel(t.cloud.link, { exact: true }).inputValue(), y = await relative(browser);
   await y.page.goto(url);
@@ -207,9 +211,7 @@ test('відмова, вимкнене й нове посилання', async ({
   await expect(y.page.getByText(t.cloud.off, { exact: true })).toBeVisible();
   await y.page.goto(next);
   await expect(button(y.page, t.cloud.ask)).toBeVisible();
-  await button(page, t.cloud.linkChange).click();
-  await button(page, t.cloud.linkStop).click();
-  await expect(d.getByText(t.cloud.linkOff)).toBeVisible();
+  await stop();
   await y.page.reload();
   await expect(y.page.getByText(t.cloud.off, { exact: true })).toBeVisible();
   // Власницю й вимкнене посилання веде в дерево
@@ -229,7 +231,7 @@ for (const [size, view] of [['телефон', PHONE], ['комп’ютер', {
     await kin.app.byId(father).click();
     await expect(kin.app.panel).toBeVisible();
     for (const b of [t.panel.add, t.panel.edit]) await expect(kin.app.panel.getByRole('button', { name: b, exact: true })).toHaveCount(n);
-    if (!n) await expect(kin.app.panel.locator('.gap, .pf')).toHaveCount(0);
+    if (!n) await expect(kin.app.panel.locator('.gaps, .pf')).toHaveCount(0);
     await kin.app.tab(t.panel.materials);
     await expect(kin.app.panel.getByRole('button', { name: t.panel.addMat, exact: true })).toHaveCount(n);
     await kin.page.keyboard.press('Escape');
@@ -257,7 +259,8 @@ for (const [size, view] of [['телефон', PHONE], ['комп’ютер', {
   // Дали редагувати й впускати: кнопки з'являються самі
   const d = await share(page);
   await d.getByRole('combobox', { name: `${t.cloud.right}: Марта`, exact: true }).selectOption('editor');
-  await d.getByRole('radio', { name: new RegExp(`${t.cloud.doors.editor}$`) }).check();
+  await d.getByText(t.cloud.rules, { exact: true }).click();
+  await d.getByRole('combobox', { name: t.cloud.door, exact: true }).selectOption('editor');
   await expect(shareButton(kin.page)).toBeVisible({ timeout: 15_000 });
   await edits(1);
   await addChild(kin.app, father, 'Промінь');
@@ -266,7 +269,6 @@ for (const [size, view] of [['телефон', PHONE], ['комп’ютер', {
   const k = await share(kin.page);
   await expect(k.getByLabel(t.cloud.link, { exact: true })).toHaveValue(url);
   await expect(k.getByRole('combobox'), 'права роздає лише власник').toHaveCount(0);
-  await expect(button(kin.page, `${t.cloud.remove}: Олена`)).toHaveCount(0);
   await nice(kin.page);
   // Забрали просто під час правки: форма закривається, дерево лишається
   await shut(kin.page);
@@ -308,7 +310,7 @@ test('чужий за адресою дерева нічого не бачить
   await share(page);
   await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
   await nice(page);
-  await button(page, `${t.cloud.remove}: Мама`).click();
+  await page.getByRole('combobox', { name: `${t.cloud.right}: Мама`, exact: true }).selectOption('out');
   await button(page, t.cloud.remove).click();
   await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(1);
   await expect(mom.page.getByText(t.cloud.closed)).toBeVisible({ timeout: 15_000 });
@@ -347,7 +349,7 @@ test('дерево з браузера стає спільним разом зі
   await app.ready();
   await button(page, t.menu.open).click();
   await button(page, t.cloud.drop).click();
-  await button(page, t.cloud.drop).last().click();
+  await button(page, t.cloud.dropYes).click();
   await expect(page.locator('.btn.two')).toHaveCount(1);
 });
 
@@ -531,7 +533,7 @@ test('назву спільного дерева змінює власник, р
 
   await button(page, t.menu.open).click();
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${t.menu.rename}`) }).click();
-  const box = page.getByRole('textbox', { name: t.menu.rename, exact: true });
+  const box = page.getByRole('textbox', { name: t.menu.newName, exact: true });
   await expect(box).toHaveValue('Родина Олени');
   await nice(page);
   await box.fill('  Наш   рід ');
